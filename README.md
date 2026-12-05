@@ -461,6 +461,11 @@ pause and full screen.
     border-radius: calc(var(--pg-gsap-connector-grow-radius, 1.5rem) * (1 - var(--p)));
     overflow: clip;
     background: #000;
+    /* The video's container: the frame has the size, the video fills it. */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
 }
 .pg-gsap-connector-grow-frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pg-gsap-connector-grow-frame:fullscreen { border-radius: 0; }
