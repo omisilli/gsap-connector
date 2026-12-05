@@ -601,8 +601,9 @@
                 </div>
                 <p>
                     A phone can have a video of its own: a <code>&lt;source&gt;</code> with <code>media</code>, the
-                    phone's first — the browser takes the first that fits, as the page loads. Here both are
-                    <code>grow.mp4</code> for now; a phone's own file goes in the first.
+                    phone's first — the browser takes the first that fits, as the page loads. Here a phone gets
+                    <code>grow-phone.mp4</code>, upright (9:16): grown, it fills the screen with little cut off;
+                    at rest, in the 16:9 frame, its middle shows. A computer gets <code>grow.mp4</code>, 16:9.
                 </p>
             </section>
         </main>
@@ -613,8 +614,8 @@
             <div class="pg-gsap-connector-grow-to">
                 <div class="pg-gsap-connector-grow-frame" data-pg-gsap-connector-grow-muted>
                     <video muted loop playsinline preload="metadata" aria-label="A video that grows as it passes">
-                        <!-- The phone's: its own file here, when there is one. -->
-                        <source src="./media/grow.mp4" media="(max-width: 47.99rem)" type="video/mp4" />
+                        <!-- The phone's own, upright (9:16): grown, it fills the screen. -->
+                        <source src="./media/grow-phone.mp4" media="(max-width: 47.99rem)" type="video/mp4" />
                         <source src="./media/grow.mp4" type="video/mp4" />
                     </video>
                     <div class="pg-gsap-connector-grow-buttons">
