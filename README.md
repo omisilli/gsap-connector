@@ -179,7 +179,10 @@ everywhere: one copy on the page, the one that is connected. Animate with
 `useGSAP` from `@gsap/react` — its cleanup reverts every trigger a section
 made when it unmounts.
 
-See [`examples/react/Example.tsx`](examples/react/Example.tsx).
+See [`examples/react/Example.tsx`](examples/react/Example.tsx): the same page
+as the static example, section by section, with the same switches in the
+address — `?nolenis`, `?off`, `?once`, `?length`, `?autoplay=off`,
+`?growto` — and both recipes as components.
 
 ## Alongside
 

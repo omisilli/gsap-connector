@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { useLenis } from "lenis/react";
+import { ReactLenis, useLenis } from "lenis/react";
+import "lenis/dist/lenis.css";
 import { connectGsap } from "@plusguard/gsap-connector";
 
 /*
@@ -38,8 +39,14 @@ export function GsapConnector() {
 /*
  * Animations: useGSAP, scoped to a section — selectors find only what is
  * inside it, and everything it made is reverted when it unmounts.
+ *
+ * A card that widens as it scrolls through — scrub: true, tied to the
+ * scroll itself: scroll back, it narrows. markers: ScrollTrigger's own
+ * lines, to watch the trigger follow the page as it grows.
+ *
+ *   .card { width: 6rem; height: 10rem; border-radius: 0.75rem; }
  */
-export function WidenOnScroll() {
+export function WidenOnScroll({ markers = false }: { markers?: boolean }) {
     const section = useRef<HTMLDivElement>(null);
 
     useGSAP(
@@ -50,21 +57,26 @@ export function WidenOnScroll() {
                 {
                     width: "100%",
                     ease: "none",
-                    scrollTrigger: { trigger: ".card", start: "top 85%", end: "top 25%", scrub: true },
+                    scrollTrigger: { trigger: ".card", start: "top 85%", end: "top 25%", scrub: true, markers },
                 },
             );
         },
-        { scope: section },
+        { scope: section, dependencies: [markers] },
     );
 
     return (
         <div ref={section}>
-            <div className="card" style={{ height: "10rem", borderRadius: 12, background: "currentColor" }} />
+            <div className="card" />
         </div>
     );
 }
 
-/* Pinned: the section stands still while its strip slides across. */
+/* Pinned: the section stands still while its strip slides across. Pinning
+   adds height to the page; the connector refreshes the triggers after it.
+
+     .pin { height: 100vh; overflow: hidden; display: flex; align-items: center; }
+     .strip { display: flex; gap: 1.5rem; padding-inline: 1.5rem; }
+     .strip div { flex: 0 0 min(70vw, 32rem); height: 50vh; } */
 export function PinnedStrip() {
     const section = useRef<HTMLElement>(null);
     const strip = useRef<HTMLDivElement>(null);
@@ -89,12 +101,10 @@ export function PinnedStrip() {
     );
 
     return (
-        <section ref={section} style={{ height: "100vh", overflow: "hidden", display: "flex", alignItems: "center" }}>
-            <div ref={strip} style={{ display: "flex", gap: 24, paddingInline: 24 }}>
+        <section ref={section} className="pin">
+            <div ref={strip} className="strip">
                 {[1, 2, 3, 4].map((n) => (
-                    <div key={n} style={{ flex: "0 0 32rem", height: "50vh", borderRadius: 12, border: "1px solid" }}>
-                        {n}
-                    </div>
+                    <div key={n}>{n}</div>
                 ))}
             </div>
         </section>
@@ -122,6 +132,9 @@ export function PinnedStrip() {
  * once: only the first time — once the picture is whole the scene lets go
  * of the scroll, stays open and shrinks to one screen, remembered for the
  * tab. Off (the default): every time, both ways.
+ *
+ * length: the scroll the scene takes — --pg-gsap-connector-reveal-length,
+ * 225svh by default. Shorter is faster. id: for a link with a # to it.
  */
 const PLAYED = "data-pg-gsap-connector-reveal-played";
 
@@ -130,17 +143,22 @@ export function WordReveal({
     word = "AUDI",
     origin = "54% 50%",
     once = false,
+    length,
+    id: ownId,
     label,
 }: {
     src: string;
     word?: string;
     origin?: string;
     once?: boolean;
+    length?: string;
+    id?: string;
     label: string;
 }) {
     const section = useRef<HTMLElement>(null);
     const lenis = useLenis();
-    const id = `pg-gsap-connector-reveal-${useId().replace(/[^\w-]/g, "")}`; // one key per scene
+    const autoId = `pg-gsap-connector-reveal-${useId().replace(/[^\w-]/g, "")}`;
+    const id = ownId ?? autoId; // one key per scene
 
     useGSAP(
         () => {
@@ -193,7 +211,7 @@ export function WordReveal({
                 .fromTo(".pg-gsap-connector-reveal-word", { scale: 1 }, { scale: 60, ease: "power3.in", duration: 1 }, 0)
                 .fromTo(".pg-gsap-connector-reveal-cover", { autoAlpha: 1 }, { autoAlpha: 0, ease: "power1.inOut", duration: 0.15 }, 0.85);
         },
-        { scope: section, dependencies: [lenis, word, origin, once], revertOnUpdate: true },
+        { scope: section, dependencies: [lenis, word, origin, once, length], revertOnUpdate: true },
     );
 
     return (
@@ -203,6 +221,7 @@ export function WordReveal({
                 id={id}
                 className="pg-gsap-connector-reveal"
                 data-pg-gsap-connector-reveal={once ? "once" : undefined}
+                style={length ? ({ "--pg-gsap-connector-reveal-length": length } as CSSProperties) : undefined}
                 suppressHydrationWarning // the early script may mark it played
             >
                 <div className="pg-gsap-connector-reveal-stage">
@@ -250,7 +269,9 @@ export function WordReveal({
  * (below 48rem by default) — <source media>, the browser's own choice.
  * What it grows to per screen size is the stylesheet's: a media query
  * setting --pg-gsap-connector-grow-to-height: auto on a phone gives 16:9
- * there, the whole area elsewhere.
+ * there, the whole area elsewhere. className and style go on the section,
+ * for that: --pg-gsap-connector-grow-to-width / -to-height, -width (its
+ * size at rest), -radius.
  */
 export function VideoGrow({
     src,
@@ -259,6 +280,9 @@ export function VideoGrow({
     poster,
     label,
     autoplay = true,
+    id,
+    className,
+    style,
 }: {
     src: string;
     phoneSrc?: string;
@@ -266,11 +290,17 @@ export function VideoGrow({
     poster?: string;
     label: string;
     autoplay?: boolean;
+    id?: string;
+    className?: string;
+    style?: CSSProperties;
 }) {
     const section = useRef<HTMLElement>(null);
     const frame = useRef<HTMLDivElement>(null);
     const video = useRef<HTMLVideoElement>(null);
     const stopped = useRef(!autoplay); // by the viewer, or waiting from the start
+    useEffect(() => {
+        stopped.current = !autoplay;
+    }, [autoplay]);
     const lenis = useLenis();
     const [playing, setPlaying] = useState(false);
     const [muted, setMuted] = useState(true);
@@ -336,7 +366,13 @@ export function VideoGrow({
     };
 
     return (
-        <section ref={section} className="pg-gsap-connector-grow">
+        <section
+            ref={section}
+            id={id}
+            className={["pg-gsap-connector-grow", className].filter(Boolean).join(" ")}
+            style={style}
+            data-pg-gsap-connector-grow-autoplay={autoplay ? undefined : "false"}
+        >
             <div className="pg-gsap-connector-grow-to">
                 <div
                     ref={frame}
@@ -377,5 +413,300 @@ export function VideoGrow({
                 </div>
             </div>
         </section>
+    );
+}
+
+/* ---------------------------------------------------------------------
+ * The example page, as the static one: the same sections, in the same
+ * order, and the same switches in the address — ?nolenis, ?off (without
+ * the connector), ?once, ?length, ?autoplay=off, ?growto. Each is a link
+ * to this page with the others kept, read once the page is on screen.
+ * ------------------------------------------------------------------- */
+
+function useQuery(): URLSearchParams {
+    const [query, setQuery] = useState(() => new URLSearchParams());
+    useEffect(() => setQuery(new URLSearchParams(location.search)), []);
+    return query;
+}
+
+/* This page's address with one switch set or cleared, the others kept. */
+function link(query: URLSearchParams, name: string, on: boolean, value = "") {
+    const next = new URLSearchParams(query);
+    if (on) next.set(name, value);
+    else next.delete(name);
+    return `?${next.toString().replace(/=(&|$)/g, "$1")}`;
+}
+
+/* A switch: a link, marked when it is the one in force. */
+function Switch({ href, current, children, onClick }: { href: string; current: boolean; children: string; onClick?: () => void }) {
+    return (
+        <a href={href} aria-current={current ? "true" : undefined} onClick={onClick}>
+            {children}
+        </a>
+    );
+}
+
+/* What is running — redrawn on every refresh, so the card's start moves
+   here as the page grows (or does not, without the connector). */
+function Status({ connected }: { connected: boolean }) {
+    const lenis = useLenis();
+    const [text, setText] = useState("");
+    useEffect(() => {
+        const show = () => {
+            const t = ScrollTrigger.getAll().find((st) => st.trigger?.classList.contains("card"));
+            setText(
+                `connector    : ${connected ? "on" : "off"}\n` +
+                    `Lenis        : ${lenis ? (lenis.options.autoRaf ? "its own loop" : "on GSAP's ticker") : "none — the browser's scroll"}\n` +
+                    `card trigger : starts at ${t ? Math.round(t.start) : "…"}px`,
+            );
+        };
+        show();
+        ScrollTrigger.addEventListener("refresh", show);
+        return () => ScrollTrigger.removeEventListener("refresh", show);
+    }, [connected, lenis]);
+    return <div className="status">{text}</div>;
+}
+
+const GROW_TO: Record<string, { className?: string; style?: CSSProperties }> = {
+    full: {},
+    wide: { style: { "--pg-gsap-connector-grow-to-height": "auto" } as CSSProperties },
+    "1200": { style: { "--pg-gsap-connector-grow-to-width": "min(100%, 1200px)", "--pg-gsap-connector-grow-to-height": "auto" } as CSSProperties },
+    split: { className: "growto-split" },
+};
+
+export default function Example() {
+    const query = useQuery();
+    const withLenis = !query.has("nolenis");
+    const connected = !query.has("off");
+    const once = query.has("once");
+    const length = /^\d+$/.test(query.get("length") ?? "") ? query.get("length")! : "225";
+    const autoplayOff = query.get("autoplay") === "off";
+    const growTo = ["wide", "1200", "split"].includes(query.get("growto") ?? "") ? query.get("growto")! : "full";
+    const [late, setLate] = useState(0);
+
+    return (
+        <>
+            {withLenis && <ReactLenis root options={{ autoRaf: true }} />}
+            {connected && <GsapConnector />}
+
+            <main>
+                <header>
+                    <h1>gsap-connector</h1>
+                    <p>
+                        GSAP&apos;s ScrollTrigger and the page, with or without Lenis. GSAP itself is loaded by the
+                        page — the connector takes it: <code>connectGsap({"{ gsap, ScrollTrigger, lenis }"})</code>.
+                    </p>
+                    <div className="row">
+                        <Switch href={link(query, "nolenis", false)} current={withLenis}>
+                            With Lenis
+                        </Switch>
+                        <Switch href={link(query, "nolenis", true)} current={!withLenis}>
+                            Without Lenis
+                        </Switch>
+                        <Switch href={link(query, "off", connected)} current={!connected}>
+                            {connected ? "Without the connector" : "With the connector"}
+                        </Switch>
+                    </div>
+                </header>
+
+                <section>
+                    <h2>What is running</h2>
+                    <Status connected={connected} />
+                </section>
+
+                <section>
+                    <h2>The page grows — the trigger moves with it</h2>
+                    <p>
+                        Content that arrives late — a list loaded after the page, an image, an accordion — moves
+                        everything below it. ScrollTrigger measures its start and end on load and resize only; the
+                        connector refreshes them when the page changes height. The coloured lines on the right are
+                        ScrollTrigger&apos;s own markers: grow the page and watch them follow the card — or, without the
+                        connector, stay where they were.
+                    </p>
+                    <div className="row">
+                        <button type="button" onClick={() => setLate((n) => n + 1)}>
+                            Grow the page above the card
+                        </button>
+                        <button type="button" onClick={() => setLate((n) => Math.max(0, n - 1))}>
+                            Take it away
+                        </button>
+                    </div>
+                </section>
+
+                <div className="grown">
+                    {Array.from({ length: late }, (_, i) => (
+                        <div key={i}>Arrived late — 200px</div>
+                    ))}
+                </div>
+
+                <section>
+                    <h2>A card that widens as it scrolls through</h2>
+                    <p>
+                        <code>scrub: true</code> — tied to the scroll itself: scroll back, it narrows. With Lenis the
+                        scroll glides, and the card glides with it.
+                    </p>
+                </section>
+                <div className="space" />
+                <WidenOnScroll markers />
+                <div className="space" />
+            </main>
+
+            <PinnedStrip />
+
+            <main>
+                <section>
+                    <h2>Pinned, with or without Lenis</h2>
+                    <p>
+                        The section above stood still while its strip slid across — <code>pin: true</code>, scrubbed by
+                        the scroll. Pinning adds height to the page; the connector refreshes the triggers after it.
+                    </p>
+                </section>
+                <section>
+                    <h2>A reload, or a link with a #, lands in the right place</h2>
+                    <p>
+                        Reload the page down here: you are where you were. With Lenis, the triggers are made only after
+                        Lenis has loaded — after the page itself — so the pin adds its height to a page the browser has
+                        already measured, and the scroll would come back short by that height. The connector keeps the
+                        scroll for the tab and puts it back once the triggers are refreshed.
+                    </p>
+                    <p>
+                        An address with a <code>#</code> goes straight to its element — a link shared to the recipe
+                        below opens on the recipe, not a pin&apos;s height above it. Open it in a new tab; then the same
+                        without the connector, and see where it lands. A hidden element (a closed tab) is left to the
+                        page&apos;s own anchor code; <code>restoreScroll: false</code> turns all of this off.
+                    </p>
+                    <div className="row">
+                        <a href={`${link(query, "off", false)}#reveal`} target="_blank" rel="noreferrer">
+                            Open #reveal in a new tab
+                        </a>
+                        <a href={`${link(query, "off", true)}#reveal`} target="_blank" rel="noreferrer">
+                            The same, without the connector
+                        </a>
+                    </div>
+                </section>
+                <section>
+                    <h2>Recipe — a word that opens onto a picture</h2>
+                    <p>
+                        No package of its own: plain GSAP, a few lines above. The picture shows only through the
+                        letters; as the scroll goes on the word comes at you from inside the U and leaves the screen,
+                        the picture opening out of the letter — and the moment the picture is whole, the page scrolls
+                        on. Every time: scroll back, and it closes again. Only the first time: once open, it stays open
+                        and shrinks to one screen — no stretch to wait through, up or down, and a reload keeps it so —{" "}
+                        <code>once</code>.
+                    </p>
+                    <div className="row">
+                        <Switch href={link(query, "once", false)} current={!once}>
+                            Every time
+                        </Switch>
+                        {/* Choosing it again plays it again: the tab forgets it was played. */}
+                        <Switch
+                            href={link(query, "once", true)}
+                            current={once}
+                            onClick={() => {
+                                try {
+                                    sessionStorage.removeItem(`pg-gsap-connector-reveal:${location.pathname}#reveal`);
+                                } catch {}
+                            }}
+                        >
+                            Only the first time
+                        </Switch>
+                    </div>
+                    <p>
+                        How fast: the scroll the scene takes, <code>--pg-gsap-connector-reveal-length</code> in the CSS
+                        — 225svh by default, a little over two screens. Shorter is faster.
+                    </p>
+                    <div className="row">
+                        {["225", "150", "100"].map((l) => (
+                            <Switch key={l} href={link(query, "length", l !== "225", l)} current={length === l}>
+                                {`${l}svh`}
+                            </Switch>
+                        ))}
+                    </div>
+                </section>
+            </main>
+
+            <WordReveal
+                id="reveal"
+                src="/media/car.avif"
+                label="AUDI — a car, seen through the letters"
+                once={once}
+                length={length === "225" ? undefined : `${length}svh`}
+            />
+
+            <main>
+                <section>
+                    <h2>After the recipe</h2>
+                    <p>Scroll back up: the picture closes into the word again.</p>
+                </section>
+                <section>
+                    <h2>Recipe — a video that grows as it passes</h2>
+                    <p>
+                        No package of its own either: plain GSAP. A 16:9 video in the page; as it comes to the middle of
+                        the screen it grows, and as the page goes on it shrinks back to its place. Nothing is pinned —
+                        the page scrolls on all the while. It plays while it is in sight and stops when it is not —
+                        unless you stopped it: then it waits for you. Its buttons, at the bottom right: sound, play /
+                        pause and full screen.
+                    </p>
+                    <p>
+                        Or it waits for play from the start — <code>autoplay={"{false}"}</code>; once played, it plays
+                        in sight like the other. A picture to show while it waits is the video&apos;s own{" "}
+                        <code>poster</code>.
+                    </p>
+                    <div className="row">
+                        <Switch href={link(query, "autoplay", false)} current={!autoplayOff}>
+                            Plays in sight
+                        </Switch>
+                        <Switch href={link(query, "autoplay", true, "off")} current={autoplayOff}>
+                            Waits for play
+                        </Switch>
+                    </div>
+                    <p>
+                        The light pink is the area kept for it, one screen: nothing around moves or is covered. What it
+                        grows to is a box in its middle — the whole area, or less: CSS,{" "}
+                        <code>--pg-gsap-connector-grow-to-width</code> and <code>-to-height</code>. Its size at rest,{" "}
+                        <code>--pg-gsap-connector-grow-width</code>, and its corners,{" "}
+                        <code>--pg-gsap-connector-grow-radius</code>.
+                    </p>
+                    <div className="row">
+                        {(
+                            [
+                                ["full", "The whole area"],
+                                ["wide", "The page's width, 16:9"],
+                                ["1200", "Up to 1200px, 16:9"],
+                                ["split", "The whole area on a computer, 16:9 on a phone"],
+                            ] as const
+                        ).map(([to, text]) => (
+                            <Switch key={to} href={link(query, "growto", to !== "full", to)} current={growTo === to}>
+                                {text}
+                            </Switch>
+                        ))}
+                    </div>
+                    <p>
+                        A phone can have a video of its own: <code>phoneSrc</code>, a <code>&lt;source&gt;</code> with{" "}
+                        <code>media</code> — the browser takes the first that fits, as the page loads. Here a phone gets{" "}
+                        <code>grow-phone.mp4</code>, upright (9:16): grown, it fills the screen with little cut off; at
+                        rest, in the 16:9 frame, its middle shows. A computer gets <code>grow.mp4</code>, 16:9.
+                    </p>
+                </section>
+            </main>
+
+            <VideoGrow
+                id="grow-video"
+                src="/media/grow.mp4"
+                phoneSrc="/media/grow-phone.mp4"
+                label="A video that grows as it passes"
+                autoplay={!autoplayOff}
+                className={GROW_TO[growTo].className}
+                style={GROW_TO[growTo].style}
+            />
+
+            <main>
+                <section>
+                    <h2>After it</h2>
+                    <p>Scroll back up: it grows and shrinks again, the other way.</p>
+                </section>
+                <div className="space" />
+            </main>
+        </>
     );
 }
