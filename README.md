@@ -6,6 +6,10 @@ to where the page was left and a `#` link to its element, pins and all,
 and, on a page with Lenis, runs Lenis on GSAP's ticker so the two never
 part. No dependencies.
 
+Three [recipes](#recipes) come with it, plain GSAP a few lines each: a
+banner the page slides over, a word that opens onto a picture, and a
+video that grows as it passes.
+
 > **GSAP is not in this package — install it yourself.** The connector
 > takes the GSAP your site already has: one copy on the page, the version
 > you chose.
@@ -182,7 +186,7 @@ made when it unmounts.
 See [`examples/react/Example.tsx`](examples/react/Example.tsx): the same page
 as the static example, section by section, with the same switches in the
 address — `?nolenis`, `?off`, `?once`, `?length`, `?autoplay=off`,
-`?growto` — and both recipes as components.
+`?growto`, `?still`, `?darken` — and the recipes as components.
 
 ## Alongside
 
@@ -206,14 +210,123 @@ difference: grow the page above the card and watch ScrollTrigger's markers
 follow it — or, without the connector, stay where they were. A card that
 widens as it scrolls through, a pinned section whose strip slides
 across, a reload and a `#` link that land in the right place below it,
-and the two recipes — a word that opens onto a picture, and a video that
-grows as it passes. The photo and the video are in
-`examples/static/media/`.
+and the three recipes — a banner the page slides over (`?still`,
+`?darken`), a word that opens onto a picture, and a video that grows as
+it passes. The photo and the video are in `examples/static/media/`; the
+banner's picture and film are
+[@plusguard/video](https://github.com/omisilli/video)'s, the film opened by
+[@plusguard/fancybox](https://github.com/omisilli/fancybox).
 
 ## Recipes
 
 Plain GSAP on the connected page — no package of their own, a few lines
 each. The connector only keeps them in step with the scroll, Lenis or not.
+
+### A banner the page slides over
+
+A whole-screen banner at the top of the page stays where it is, and the
+page comes up over it. As it comes the banner moves up a little slower —
+and darkens, if you ask for it; once the page covers the screen the banner
+is hidden. Scrolled back, it shows again.
+
+```html
+<body>
+    <section class="pg-gsap-connector-banner" id="banner" aria-label="Banner">
+        <!-- any banner: a picture, a video, words, a slider -->
+        <div class="pg-gsap-connector-banner-shade" aria-hidden="true"></div>
+    </section>
+    <div class="pg-gsap-connector-over" id="content">
+        <!-- the rest of the page -->
+    </div>
+</body>
+```
+
+```css
+.pg-gsap-connector-banner { position: sticky; top: 0; height: 100svh; overflow: clip; isolation: isolate; background: #000; }
+/* The dark that comes over it, words and all — only with -darken. */
+.pg-gsap-connector-banner-shade { position: absolute; inset: 0; z-index: 10; background: #000; opacity: 0; pointer-events: none; }
+/* Covered: not drawn, not reached by a key. */
+.pg-gsap-connector-banner[data-pg-gsap-connector-banner-covered] { visibility: hidden; }
+/* The rest of the page: its own ground, above the banner. */
+.pg-gsap-connector-over { position: relative; z-index: 1; background: #fff; }
+```
+
+```js
+const banner = document.getElementById("banner");
+const over = document.getElementById("content");
+const COVERED = "data-pg-gsap-connector-banner-covered";
+
+// Its settings: it moves up unless -move="false"; it darkens with -darken.
+const moves = banner.getAttribute("data-pg-gsap-connector-banner-move") !== "false";
+const darkens = banner.hasAttribute("data-pg-gsap-connector-banner-darken");
+
+// One stretch of scroll: the page's top, from the screen's foot to the
+// screen's top — it covers the banner then.
+const stretch = { trigger: over, start: "top bottom", end: "top top", scrub: lenis ? true : 1 };
+
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (moves) gsap.fromTo(banner, { yPercent: 0 }, { yPercent: -50, ease: "none", scrollTrigger: stretch });
+    if (darkens) gsap.fromTo(".pg-gsap-connector-banner-shade", { opacity: 0 }, { opacity: 1, ease: "none", scrollTrigger: stretch });
+}
+
+// Covered: hidden.
+const cover = (st) => {
+    const covered = st.progress >= 1;
+    if (covered === banner.hasAttribute(COVERED)) return;
+    banner.toggleAttribute(COVERED, covered);
+    // a film or a slider in it: hold it here, go on as it shows
+};
+ScrollTrigger.create({ trigger: over, start: "top bottom", end: "top top", onUpdate: cover, onRefresh: cover });
+```
+
+- **`position: sticky`, first in `<body>`.** A sticky element stays put
+  as long as its parent is in sight — `<body>`, the whole page. It is in
+  the flow, so the page after it begins right under it: no
+  `margin-top: 100vh` to keep in step with the banner's height, and the
+  browser measures the page right from the first paint. `position: fixed`
+  does the same with that margin.
+- **The page after it is one box, with its own ground** —
+  `.pg-gsap-connector-over`, `z-index: 1` above the banner. Without a
+  ground the banner shows through it. Pins, sticky scenes and other
+  triggers inside it work as anywhere.
+- **One stretch of scroll, on the box, not the banner.** From the box's
+  top at the screen's foot (`start: "top bottom"`) to its top at the
+  screen's top (`end: "top top"`): exactly the scroll it takes to cover the
+  banner — a screen's height on any screen, measured, never written down.
+  The banner moves by its own transform, so it is no trigger to measure.
+- **`yPercent: -50`, not pixels.** The banner moves up half its own
+  height while the box covers it — it moves at half the scroll's speed,
+  and its foot stays under the box all the way. A phone and a wide screen
+  feel the same; `y: -500` would be most of a phone and little of a large
+  screen. `-30` moves it less; `data-pg-gsap-connector-banner-move="false"`
+  not at all — the page still slides over it.
+- **The dark — off unless asked.** `data-pg-gsap-connector-banner-darken`
+  on the banner, and a dark from `0` to `1` comes over everything in it,
+  words and all — whole just as the box covers it. Less dark at the end: a
+  lower `opacity` to go to.
+- **`ease: "none"`.** Tied to the scroll as it is: the scroll's own pace
+  is the curve.
+- **Covered, hidden.** A banner under the page is still drawn, and a film
+  in it still plays. At the end of the stretch it gets
+  `data-pg-gsap-connector-banner-covered` — `visibility: hidden`: nothing
+  drawn, no key reaches it — and a film or a slider in it can wait there:
+  with [@plusguard/slider](https://github.com/omisilli/slider),
+  `pauseSlider` as it is covered and `playSlider` as it shows — unless the
+  visitor held it. `onRefresh` covers a reload, or a `#` link, that lands
+  below it.
+- **One smoothing:** `scrub: true` with Lenis, `scrub: 1` without — see
+  With Lenis, smooth once.
+- **Any banner.** In the example: a picture, its words, and the film on a
+  card in the corner, opened large by
+  [@plusguard/fancybox](https://github.com/omisilli/fancybox) — as
+  [@plusguard/video](https://github.com/omisilli/video)'s example has it.
+  A button down the page is a link to the box: `<a href="#content">`.
+- **Reduced motion:** no move and no dark — the page still slides over it,
+  as scrolling does.
+- **In React,** `SlideOverBanner` in `examples/react/Example.tsx`:
+  `move={false}`, `darken`, and `onCovered` to hold what plays in it.
+- **`100svh`:** a phone's screen with its address bar in, so the banner
+  does not jump as the bar comes and goes.
 
 ### A word that opens onto a picture
 

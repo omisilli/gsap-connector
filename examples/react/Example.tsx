@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { ReactLenis, useLenis } from "lenis/react";
 import "lenis/dist/lenis.css";
 import { connectGsap } from "@plusguard/gsap-connector";
+// The banner's card opens its film in fancybox's window — the example's own.
+import { initFancybox } from "@plusguard/fancybox";
+import "@plusguard/fancybox/index.css";
 
 /*
  * Next (App Router). GSAP is the site's own — npm install gsap @gsap/react —
@@ -416,10 +419,147 @@ export function VideoGrow({
     );
 }
 
+/*
+ * Recipe — a banner the page slides over. The banner stays at the top and
+ * the page comes up over it: no package of its own, a little CSS and a
+ * tween or two. Put it first in the page; children are what comes after it — one
+ * box with its own ground, above the banner.
+ *
+ *   .pg-gsap-connector-banner { position: sticky; top: 0; height: 100svh; overflow: clip; isolation: isolate; background: #000; }
+ *   .pg-gsap-connector-banner-shade { position: absolute; inset: 0; z-index: 10; background: #000; opacity: 0; pointer-events: none; }
+ *   .pg-gsap-connector-banner[data-pg-gsap-connector-banner-covered] { visibility: hidden; }
+ *   .pg-gsap-connector-over { position: relative; z-index: 1; background: var(--bg); }
+ *
+ * Sticky, first in <body>: it stays for the whole page, and the box after
+ * it begins right under it — no margin of a screen's height. One stretch of
+ * scroll, on the box: its top from the screen's foot to the screen's top —
+ * then it covers the banner. Over it the banner moves up half its height
+ * (yPercent: every screen feels the same) — move={false}: it stays where
+ * it is. darken: a dark comes over it too, 0 to 1 — off unless asked.
+ *
+ * Covered, the banner is hidden — not drawn, not reached by a key — and
+ * onCovered tells you, to hold a film or a slider in it: true as it is
+ * covered, false as it shows again. One smoothing: scrub true with Lenis, 1 without.
+ */
+export function SlideOverBanner({
+    banner,
+    children,
+    move = true,
+    darken = false,
+    onCovered,
+    label = "Banner",
+    id = "content",
+}: {
+    banner: ReactNode;
+    children: ReactNode;
+    /** It moves up as the page comes — on unless false. */
+    move?: boolean;
+    /** A dark comes over it — off unless asked. */
+    darken?: boolean;
+    onCovered?: (covered: boolean) => void;
+    label?: string;
+    /** The box's id — the banner's down button links to it. */
+    id?: string;
+}) {
+    const root = useRef<HTMLDivElement>(null);
+    const lenis = useLenis();
+    const told = useRef(onCovered);
+    told.current = onCovered;
+
+    useGSAP(
+        () => {
+            const top = root.current;
+            const bar = top?.querySelector<HTMLElement>(".pg-gsap-connector-banner");
+            const over = top?.querySelector<HTMLElement>(".pg-gsap-connector-over");
+            if (!bar || !over) return;
+            const stretch = { trigger: over, start: "top bottom", end: "top top", scrub: lenis ? true : 1 };
+            if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                if (move) gsap.fromTo(bar, { yPercent: 0 }, { yPercent: -50, ease: "none", scrollTrigger: stretch });
+                if (darken) {
+                    gsap.fromTo(".pg-gsap-connector-banner-shade", { opacity: 0 }, { opacity: 1, ease: "none", scrollTrigger: stretch });
+                }
+            }
+            const COVERED = "data-pg-gsap-connector-banner-covered";
+            const cover = (st: ScrollTrigger) => {
+                const covered = st.progress >= 1;
+                if (covered === bar.hasAttribute(COVERED)) return;
+                bar.toggleAttribute(COVERED, covered);
+                told.current?.(covered);
+            };
+            // onRefresh: a reload, or a # link, that lands below it.
+            ScrollTrigger.create({ trigger: over, start: "top bottom", end: "top top", onUpdate: cover, onRefresh: cover });
+            return () => {
+                if (bar.hasAttribute(COVERED)) told.current?.(false);
+                bar.removeAttribute(COVERED);
+            };
+        },
+        { scope: root, dependencies: [lenis, move, darken], revertOnUpdate: true },
+    );
+
+    return (
+        <div ref={root}>
+            <section className="pg-gsap-connector-banner" aria-label={label} data-pg-gsap-connector-banner-darken={darken ? "" : undefined}>
+                {banner}
+                <div className="pg-gsap-connector-banner-shade" aria-hidden="true" />
+            </section>
+            <div className="pg-gsap-connector-over" id={id}>
+                {children}
+            </div>
+        </div>
+    );
+}
+
+/*
+ * The banner here: a picture, its words, and the film on a card at the
+ * corner — as @plusguard/video's example has it. The card opens the film in
+ * @plusguard/fancybox's window: the example's, not the recipe's —
+ * npm install @plusguard/fancybox. The styles are the static example's
+ * (.entrance-picture, .entrance-words, .entrance-card).
+ */
+const MEDIA = "https://cdn.jsdelivr.net/gh/omisilli/video@v1.0.0/examples/media/";
+
+export function BannerEntrance() {
+    useEffect(() => initFancybox(), []);
+    return (
+        <>
+            <div className="pg-imageGroup entrance-picture">
+                <picture>
+                    <source media="(min-width: 48rem)" srcSet={`${MEDIA}still-wide.jpg`} width={1920} height={1080} />
+                    <img src={`${MEDIA}still-phone.jpg`} width={608} height={1080} alt="" fetchPriority="high" />
+                </picture>
+            </div>
+            <div className="entrance-words">
+                <h2>The city, from above</h2>
+                <p>Scroll, and the page comes up over the picture. The film waits on the card and opens large.</p>
+            </div>
+            <a
+                className="entrance-card"
+                href={`${MEDIA}film-phone.mp4`}
+                data-pg-fancybox="entrance"
+                data-pg-fancybox-files={`${MEDIA}film.mp4 48rem`}
+                data-pg-fancybox-caption="Cities by the water"
+            >
+                <div className="pg-imageGroup">
+                    <picture>
+                        <source media="(min-width: 48rem)" srcSet={`${MEDIA}film.jpg`} width={1280} height={720} />
+                        <img src={`${MEDIA}film-phone.jpg`} width={608} height={1080} alt="" loading="lazy" />
+                    </picture>
+                    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M8 5.5v13l10.5-6.5z" />
+                    </svg>
+                </div>
+                <span>
+                    <b>Watch the film</b> 40 sec
+                </span>
+            </a>
+        </>
+    );
+}
+
 /* ---------------------------------------------------------------------
  * The example page, as the static one: the same sections, in the same
  * order, and the same switches in the address — ?nolenis, ?off (without
- * the connector), ?once, ?length, ?autoplay=off, ?growto. Each is a link
+ * the connector), ?still, ?darken, ?once, ?length, ?autoplay=off, ?growto. Each is a link
  * to this page with the others kept, read once the page is on screen.
  * ------------------------------------------------------------------- */
 
@@ -482,6 +622,8 @@ export default function Example() {
     const length = /^\d+$/.test(query.get("length") ?? "") ? query.get("length")! : "225";
     const autoplayOff = query.get("autoplay") === "off";
     const growTo = ["wide", "1200", "split"].includes(query.get("growto") ?? "") ? query.get("growto")! : "full";
+    const still = query.has("still");
+    const darken = query.has("darken");
     const [late, setLate] = useState(0);
 
     return (
@@ -489,6 +631,7 @@ export default function Example() {
             {withLenis && <ReactLenis root options={{ autoRaf: true }} />}
             {connected && <GsapConnector />}
 
+            <SlideOverBanner banner={<BannerEntrance />} label="Istanbul from above" move={!still} darken={darken}>
             <main>
                 <header>
                     <h1>gsap-connector</h1>
@@ -512,6 +655,48 @@ export default function Example() {
                 <section>
                     <h2>What is running</h2>
                     <Status connected={connected} />
+                </section>
+
+                <section>
+                    <h2>Recipe — a banner the page slides over</h2>
+                    <p>
+                        The banner at the top stays where it is, and the page comes up over it — no package of its own:
+                        a little CSS and a tween or two. The banner is first in the page and{" "}
+                        <code>position: sticky</code>; everything after it is one box with its own ground, above it. As
+                        the box comes, the banner moves up at half the speed; once the box covers the screen the banner
+                        is hidden.
+                    </p>
+                    <p>
+                        One trigger, on the box: from its top at the screen&apos;s foot (<code>start: &quot;top bottom&quot;</code>)
+                        to its top at the screen&apos;s top (<code>end: &quot;top top&quot;</code>) — the scroll it takes to
+                        cover the banner, a screen&apos;s height on any screen. <code>yPercent: -50</code> moves the banner
+                        half its own height in that time, so a phone and a wide screen feel the same. With Lenis{" "}
+                        <code>scrub: true</code>, without it <code>scrub: 1</code> — smoothed once.
+                    </p>
+                    <div className="row">
+                        <Switch href={link(query, "still", false)} current={!still}>
+                            Moves up
+                        </Switch>
+                        <Switch href={link(query, "still", true)} current={still}>
+                            Stays where it is
+                        </Switch>
+                    </div>
+                    <p>
+                        It darkens too, if you want it — off unless asked: <code>darken</code> on the banner, and a dark
+                        from <code>0</code> to <code>1</code> comes over it as the box comes.
+                    </p>
+                    <div className="row">
+                        <Switch href={link(query, "darken", false)} current={!darken}>
+                            No dark
+                        </Switch>
+                        <Switch href={link(query, "darken", true)} current={darken}>
+                            Darkens
+                        </Switch>
+                    </div>
+                    <p>
+                        The banner here is a picture, its words, and the film on a card, opened large by
+                        @plusguard/fancybox; any banner works the same — a slider, a video, words.
+                    </p>
                 </section>
 
                 <section>
@@ -707,6 +892,7 @@ export default function Example() {
                 </section>
                 <div className="space" />
             </main>
+            </SlideOverBanner>
         </>
     );
 }
