@@ -434,8 +434,9 @@ export function VideoGrow({
  * it begins right under it — no margin of a screen's height. One stretch of
  * scroll, on the box: its top from the screen's foot to the screen's top —
  * then it covers the banner. Over it the banner moves up half its height
- * (yPercent: every screen feels the same) — move={false}: it stays where
- * it is. darken: a dark comes over it too, 0 to 1 — off unless asked.
+ * (yPercent: every screen feels the same) — move={100}: its whole height,
+ * as fast as the page; {150}: faster, the page's ground shows between
+ * them; {false}: it stays where it is. darken: a dark comes over it too, 0 to 1 — off unless asked.
  *
  * Covered, the banner is hidden — not drawn, not reached by a key — and
  * onCovered tells you, to hold a film or a slider in it: true as it is
@@ -444,7 +445,7 @@ export function VideoGrow({
 export function SlideOverBanner({
     banner,
     children,
-    move = true,
+    move = 50,
     darken = false,
     onCovered,
     label = "Banner",
@@ -452,8 +453,8 @@ export function SlideOverBanner({
 }: {
     banner: ReactNode;
     children: ReactNode;
-    /** It moves up as the page comes — on unless false. */
-    move?: boolean;
+    /** How far it moves up as the page comes, in its own height: 50, 100, 150 — or false. */
+    move?: number | false;
     /** A dark comes over it — off unless asked. */
     darken?: boolean;
     onCovered?: (covered: boolean) => void;
@@ -474,7 +475,7 @@ export function SlideOverBanner({
             if (!bar || !over) return;
             const stretch = { trigger: over, start: "top bottom", end: "top top", scrub: lenis ? true : 1 };
             if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-                if (move) gsap.fromTo(bar, { yPercent: 0 }, { yPercent: -50, ease: "none", scrollTrigger: stretch });
+                if (move) gsap.fromTo(bar, { yPercent: 0 }, { yPercent: -move, ease: "none", scrollTrigger: stretch });
                 if (darken) {
                     gsap.fromTo(".pg-gsap-connector-banner-shade", { opacity: 0 }, { opacity: 1, ease: "none", scrollTrigger: stretch });
                 }
@@ -559,7 +560,7 @@ export function BannerEntrance() {
 /* ---------------------------------------------------------------------
  * The example page, as the static one: the same sections, in the same
  * order, and the same switches in the address — ?nolenis, ?off (without
- * the connector), ?still, ?darken, ?once, ?length, ?autoplay=off, ?growto. Each is a link
+ * the connector), ?move, ?darken, ?once, ?length, ?autoplay=off, ?growto. Each is a link
  * to this page with the others kept, read once the page is on screen.
  * ------------------------------------------------------------------- */
 
@@ -622,7 +623,7 @@ export default function Example() {
     const length = /^\d+$/.test(query.get("length") ?? "") ? query.get("length")! : "225";
     const autoplayOff = query.get("autoplay") === "off";
     const growTo = ["wide", "1200", "split"].includes(query.get("growto") ?? "") ? query.get("growto")! : "full";
-    const still = query.has("still");
+    const moveNow = ["100", "150", "false"].includes(query.get("move") ?? "") ? query.get("move")! : "50";
     const darken = query.has("darken");
     const [late, setLate] = useState(0);
 
@@ -631,7 +632,7 @@ export default function Example() {
             {withLenis && <ReactLenis root options={{ autoRaf: true }} />}
             {connected && <GsapConnector />}
 
-            <SlideOverBanner banner={<BannerEntrance />} label="Istanbul from above" move={!still} darken={darken}>
+            <SlideOverBanner banner={<BannerEntrance />} label="Istanbul from above" move={moveNow === "false" ? false : Number(moveNow)} darken={darken}>
             <main>
                 <header>
                     <h1>gsap-connector</h1>
@@ -673,13 +674,25 @@ export default function Example() {
                         half its own height in that time, so a phone and a wide screen feel the same. With Lenis{" "}
                         <code>scrub: true</code>, without it <code>scrub: 1</code> — smoothed once.
                     </p>
+                    <p>
+                        How far it moves is <code>move</code>, in its own height: <code>50</code> — half, slower than
+                        the page, the first — or none. <code>100</code>: its whole height, as fast as the page — it goes
+                        with it. <code>150</code>: faster than the page — it leaves first, and the page&apos;s ground
+                        shows between them. <code>false</code>: it stays where it is.
+                    </p>
                     <div className="row">
-                        <Switch href={link(query, "still", false)} current={!still}>
-                            Moves up
-                        </Switch>
-                        <Switch href={link(query, "still", true)} current={still}>
-                            Stays where it is
-                        </Switch>
+                        {(
+                            [
+                                ["50", "-50%"],
+                                ["100", "-100%"],
+                                ["150", "-150%"],
+                                ["false", "Stays where it is"],
+                            ] as const
+                        ).map(([value, text]) => (
+                            <Switch key={value} href={link(query, "move", value !== "50", value)} current={moveNow === value}>
+                                {text}
+                            </Switch>
+                        ))}
                     </div>
                     <p>
                         It darkens too, if you want it — off unless asked: <code>darken</code> on the banner, and a dark

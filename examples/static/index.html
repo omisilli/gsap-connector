@@ -659,9 +659,18 @@
                     own height in that time, so a phone and a wide screen feel the same. With Lenis
                     <code>scrub: true</code>, without it <code>scrub: 1</code> — smoothed once.
                 </p>
+                <p>
+                    How far it moves is <code>data-pg-gsap-connector-banner-move</code>, in its own height:
+                    <code>50</code> — half, slower than the page, the first — or none. <code>100</code>: its whole
+                    height, as fast as the page — it goes with it. <code>150</code>: faster than the page — it
+                    leaves first, and the page's ground shows between them. <code>false</code>: it stays where it
+                    is.
+                </p>
                 <div class="row">
-                    <a id="move-on" href="?">Moves up</a>
-                    <a id="move-off" href="?still">Stays where it is</a>
+                    <a id="move-50" href="?">-50%</a>
+                    <a id="move-100" href="?move=100">-100%</a>
+                    <a id="move-150" href="?move=150">-150%</a>
+                    <a id="move-false" href="?move=false">Stays where it is</a>
                 </div>
                 <p>
                     It darkens too, if you want it — off unless asked:
@@ -929,22 +938,23 @@
             // Recipe — a banner the page slides over. One stretch of scroll:
             // the box after the banner, from its top at the screen's foot to
             // its top at the screen's top — it has covered the banner then.
-            // Over it the banner moves up half its height (yPercent, so every
-            // screen feels the same) — unless -move="false" — and, with
-            // -darken, its dark comes in.
+            // Over it the banner moves up -move of its own height — 50 unless
+            // it says 100, 150 or false (yPercent, so every screen feels the
+            // same) — and, with -darken, its dark comes in.
             // One smoothing: Lenis glides already; without it, scrub: 1 does.
             {
                 const banner = document.getElementById("banner");
-                // The example's switches, written as settings: ?still, ?darken.
-                if (query.has("still")) banner.setAttribute("data-pg-gsap-connector-banner-move", "false");
+                // The example's switches, written as settings: ?move, ?darken.
+                if (query.has("move")) banner.setAttribute("data-pg-gsap-connector-banner-move", query.get("move"));
                 if (query.has("darken")) banner.setAttribute("data-pg-gsap-connector-banner-darken", "");
 
                 const over = document.getElementById("content");
-                const moves = banner.getAttribute("data-pg-gsap-connector-banner-move") !== "false";
+                const move = banner.getAttribute("data-pg-gsap-connector-banner-move");
+                const by = move === "false" ? 0 : Number(move) || 50;
                 const darkens = banner.hasAttribute("data-pg-gsap-connector-banner-darken");
                 const stretch = { trigger: over, start: "top bottom", end: "top top", scrub: lenis ? true : 1 };
                 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-                    if (moves) gsap.fromTo(banner, { yPercent: 0 }, { yPercent: -50, ease: "none", scrollTrigger: stretch });
+                    if (by) gsap.fromTo(banner, { yPercent: 0 }, { yPercent: -by, ease: "none", scrollTrigger: stretch });
                     if (darkens) {
                         gsap.fromTo(".pg-gsap-connector-banner-shade", { opacity: 0 }, { opacity: 1, ease: "none", scrollTrigger: stretch });
                     }
@@ -1131,9 +1141,12 @@
                 return `?${next.toString().replace(/=(&|$)/g, "$1")}`;
             };
             // The banner: moving up and no dark are no setting at all.
-            document.getElementById("move-on").href = link("still", false);
-            document.getElementById("move-off").href = link("still", true);
-            document.getElementById(query.has("still") ? "move-off" : "move-on").setAttribute("aria-current", "true");
+            const moveNow = ["100", "150", "false"].includes(query.get("move")) ? query.get("move") : "50";
+            for (const value of ["50", "100", "150", "false"]) {
+                const a = document.getElementById(`move-${value}`);
+                a.href = link("move", value !== "50", value);
+                if (value === moveNow) a.setAttribute("aria-current", "true");
+            }
             document.getElementById("darken-off").href = link("darken", false);
             document.getElementById("darken-on").href = link("darken", true);
             document.getElementById(query.has("darken") ? "darken-on" : "darken-off").setAttribute("aria-current", "true");
