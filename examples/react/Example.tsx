@@ -433,10 +433,10 @@ export function VideoGrow({
  * Sticky, first in <body>: it stays for the whole page, and the box after
  * it begins right under it — no margin of a screen's height. One stretch of
  * scroll, on the box: its top from the screen's foot to the screen's top —
- * then it covers the banner. Over it the banner moves up half its height
- * (yPercent: every screen feels the same) — move={100}: its whole height,
- * as fast as the page; {150}: faster, the page's ground shows between
- * them; {false}: it stays where it is. darken: a dark comes over it too, 0 to 1 — off unless asked.
+ * then it covers the banner. Over it the banner moves up a share of its
+ * height (yPercent: every screen feels the same) — 70% of it unless move says
+ * otherwise: {25} slower, {100} as fast as the page; {false}: it stays where
+ * it is. darken: a dark comes over it too, 0 to 1 — off unless asked.
  *
  * Covered, the banner is hidden — not drawn, not reached by a key — and
  * onCovered tells you, to hold a film or a slider in it: true as it is
@@ -445,7 +445,7 @@ export function VideoGrow({
 export function SlideOverBanner({
     banner,
     children,
-    move = 50,
+    move = 70,
     darken = false,
     onCovered,
     label = "Banner",
@@ -453,7 +453,7 @@ export function SlideOverBanner({
 }: {
     banner: ReactNode;
     children: ReactNode;
-    /** How far it moves up as the page comes, in its own height: 50, 100, 150 — or false. */
+    /** How far it moves up as the page comes, a share of its own height: 70 unless set — or false. */
     move?: number | false;
     /** A dark comes over it — off unless asked. */
     darken?: boolean;
@@ -623,7 +623,7 @@ export default function Example() {
     const length = /^\d+$/.test(query.get("length") ?? "") ? query.get("length")! : "225";
     const autoplayOff = query.get("autoplay") === "off";
     const growTo = ["wide", "1200", "split"].includes(query.get("growto") ?? "") ? query.get("growto")! : "full";
-    const moveNow = ["100", "150", "false"].includes(query.get("move") ?? "") ? query.get("move")! : "50";
+    const moveNow = ["25", "50", "100", "false"].includes(query.get("move") ?? "") ? query.get("move")! : "70";
     const darken = query.has("darken");
     const [late, setLate] = useState(0);
 
@@ -664,32 +664,33 @@ export default function Example() {
                         The banner at the top stays where it is, and the page comes up over it — no package of its own:
                         a little CSS and a tween or two. The banner is first in the page and{" "}
                         <code>position: sticky</code>; everything after it is one box with its own ground, above it. As
-                        the box comes, the banner moves up at half the speed; once the box covers the screen the banner
+                        the box comes, the banner moves up, slower than the page; once the box covers the screen the banner
                         is hidden.
                     </p>
                     <p>
                         One trigger, on the box: from its top at the screen&apos;s foot (<code>start: &quot;top bottom&quot;</code>)
                         to its top at the screen&apos;s top (<code>end: &quot;top top&quot;</code>) — the scroll it takes to
-                        cover the banner, a screen&apos;s height on any screen. <code>yPercent: -50</code> moves the banner
-                        half its own height in that time, so a phone and a wide screen feel the same. With Lenis{" "}
+                        cover the banner, a screen&apos;s height on any screen. <code>yPercent: -70</code> moves the banner
+                        70% of its own height in that time — a share of its height, not pixels, so a phone and a wide
+                        screen feel the same. With Lenis{" "}
                         <code>scrub: true</code>, without it <code>scrub: 1</code> — smoothed once.
                     </p>
                     <p>
-                        How far it moves is <code>move</code>, in its own height: <code>50</code> — half, slower than
-                        the page, the first — or none. <code>100</code>: its whole height, as fast as the page — it goes
-                        with it. <code>150</code>: faster than the page — it leaves first, and the page&apos;s ground
-                        shows between them. <code>false</code>: it stays where it is.
+                        How far it moves is <code>move</code>, a share of its own height: <code>70</code> unless it says
+                        otherwise. Less is slower — <code>25</code> keeps it nearly where it is; <code>100</code> is as
+                        fast as the page — it goes with it. <code>false</code>: it stays where it is. Any number works.
                     </p>
                     <div className="row">
                         {(
                             [
+                                ["25", "-25%"],
                                 ["50", "-50%"],
+                                ["70", "-70%"],
                                 ["100", "-100%"],
-                                ["150", "-150%"],
                                 ["false", "Stays where it is"],
                             ] as const
                         ).map(([value, text]) => (
-                            <Switch key={value} href={link(query, "move", value !== "50", value)} current={moveNow === value}>
+                            <Switch key={value} href={link(query, "move", value !== "70", value)} current={moveNow === value}>
                                 {text}
                             </Switch>
                         ))}

@@ -210,8 +210,8 @@ difference: grow the page above the card and watch ScrollTrigger's markers
 follow it — or, without the connector, stay where they were. A card that
 widens as it scrolls through, a pinned section whose strip slides
 across, a reload and a `#` link that land in the right place below it,
-and the three recipes — a banner the page slides over (`?move=100`,
-`?move=150`, `?move=false`, `?darken`), a word that opens onto a picture, and a video that grows as
+and the three recipes — a banner the page slides over (`?move=25`,
+`?move=50`, `?move=100`, `?move=false`, `?darken`), a word that opens onto a picture, and a video that grows as
 it passes. The photo and the video are in `examples/static/media/`; the
 banner's picture and film are
 [@plusguard/video](https://github.com/omisilli/video)'s, the film opened by
@@ -256,10 +256,10 @@ const banner = document.getElementById("banner");
 const over = document.getElementById("content");
 const COVERED = "data-pg-gsap-connector-banner-covered";
 
-// Its settings: how far it moves up, in its own height — 50 unless it says
-// 100, 150 or false; it darkens with -darken.
+// Its settings: how far it moves up, a share of its own height — 70 unless
+// it says otherwise, or false; it darkens with -darken.
 const move = banner.getAttribute("data-pg-gsap-connector-banner-move");
-const by = move === "false" ? 0 : Number(move) || 50;
+const by = move === "false" ? 0 : Number(move) || 70;
 const darkens = banner.hasAttribute("data-pg-gsap-connector-banner-darken");
 
 // One stretch of scroll: the page's top, from the screen's foot to the
@@ -296,17 +296,16 @@ ScrollTrigger.create({ trigger: over, start: "top bottom", end: "top top", onUpd
   screen's top (`end: "top top"`): exactly the scroll it takes to cover the
   banner — a screen's height on any screen, measured, never written down.
   The banner moves by its own transform, so it is no trigger to measure.
-- **`yPercent: -50`, not pixels.** The banner moves up half its own
-  height while the box covers it — it moves at half the scroll's speed,
-  and its foot stays under the box all the way. A phone and a wide screen
-  feel the same; `y: -500` would be most of a phone and little of a large
+- **`yPercent: -70`, not pixels.** The banner moves up 70% of its own
+  height while the box covers it — slower than the scroll, and its foot
+  stays under the box all the way. A phone and a wide screen feel the
+  same; `y: -500` would be most of a phone and less than half of a large
   screen.
-- **How far: `data-pg-gsap-connector-banner-move`,** in its own height.
-  `50` — half, the first: slower than the page, so the page comes over it.
-  `100` — its whole height, as fast as the page: it goes with it, as if it
-  were not sticky. `150` — faster than the page: it leaves first, and the
-  page's ground shows between them. `false` — it stays where it is; the
-  page still slides over it. Any number works, `30` as well.
+- **How far: `data-pg-gsap-connector-banner-move`,** a share of its own
+  height — `70` unless it says otherwise. Less is slower: `25` keeps it
+  nearly where it is, `50` moves it half. `100` is as fast as the page: it
+  goes with it, as if it were not sticky. `false` — it stays where it is;
+  the page still slides over it. Any number works.
 - **The dark — off unless asked.** `data-pg-gsap-connector-banner-darken`
   on the banner, and a dark from `0` to `1` comes over everything in it,
   words and all — whole just as the box covers it. Less dark at the end: a
@@ -331,7 +330,7 @@ ScrollTrigger.create({ trigger: over, start: "top bottom", end: "top top", onUpd
 - **Reduced motion:** no move and no dark — the page still slides over it,
   as scrolling does.
 - **In React,** `SlideOverBanner` in `examples/react/Example.tsx`:
-  `move={100}` (or `150`, `false`), `darken`, and `onCovered` to hold what
+  `move={50}` (any share, or `false`), `darken`, and `onCovered` to hold what
   plays in it.
 - **`100svh`:** a phone's screen with its address bar in, so the banner
   does not jump as the bar comes and goes.

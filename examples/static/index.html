@@ -649,27 +649,28 @@
                     The banner at the top stays where it is, and the page comes up over it — no package of its own:
                     a little CSS and a tween or two. The banner is first in <code>&lt;body&gt;</code> and
                     <code>position: sticky</code>; everything after it is one box with its own ground, above it. As
-                    the box comes, the banner moves up at half the speed; once the box covers the screen the banner
+                    the box comes, the banner moves up, slower than the page; once the box covers the screen the banner
                     is hidden.
                 </p>
                 <p>
                     One trigger, on the box: from its top at the screen's foot (<code>start: "top bottom"</code>) to
                     its top at the screen's top (<code>end: "top top"</code>) — the scroll it takes to cover the
-                    banner, a screen's height on any screen. <code>yPercent: -50</code> moves the banner half its
-                    own height in that time, so a phone and a wide screen feel the same. With Lenis
+                    banner, a screen's height on any screen. <code>yPercent: -70</code> moves the banner 70% of its
+                    own height in that time — a share of its height, not pixels, so a phone and a wide screen feel
+                    the same. With Lenis
                     <code>scrub: true</code>, without it <code>scrub: 1</code> — smoothed once.
                 </p>
                 <p>
-                    How far it moves is <code>data-pg-gsap-connector-banner-move</code>, in its own height:
-                    <code>50</code> — half, slower than the page, the first — or none. <code>100</code>: its whole
-                    height, as fast as the page — it goes with it. <code>150</code>: faster than the page — it
-                    leaves first, and the page's ground shows between them. <code>false</code>: it stays where it
-                    is.
+                    How far it moves is <code>data-pg-gsap-connector-banner-move</code>, a share of its own height:
+                    <code>70</code> unless it says otherwise. Less is slower — <code>25</code> keeps it nearly where
+                    it is; <code>100</code> is as fast as the page — it goes with it. <code>false</code>: it stays
+                    where it is. Any number works.
                 </p>
                 <div class="row">
-                    <a id="move-50" href="?">-50%</a>
+                    <a id="move-25" href="?move=25">-25%</a>
+                    <a id="move-50" href="?move=50">-50%</a>
+                    <a id="move-70" href="?">-70%</a>
                     <a id="move-100" href="?move=100">-100%</a>
-                    <a id="move-150" href="?move=150">-150%</a>
                     <a id="move-false" href="?move=false">Stays where it is</a>
                 </div>
                 <p>
@@ -938,8 +939,8 @@
             // Recipe — a banner the page slides over. One stretch of scroll:
             // the box after the banner, from its top at the screen's foot to
             // its top at the screen's top — it has covered the banner then.
-            // Over it the banner moves up -move of its own height — 50 unless
-            // it says 100, 150 or false (yPercent, so every screen feels the
+            // Over it the banner moves up -move of its own height — 70 unless
+            // it says otherwise, or false (yPercent, so every screen feels the
             // same) — and, with -darken, its dark comes in.
             // One smoothing: Lenis glides already; without it, scrub: 1 does.
             {
@@ -950,7 +951,7 @@
 
                 const over = document.getElementById("content");
                 const move = banner.getAttribute("data-pg-gsap-connector-banner-move");
-                const by = move === "false" ? 0 : Number(move) || 50;
+                const by = move === "false" ? 0 : Number(move) || 70;
                 const darkens = banner.hasAttribute("data-pg-gsap-connector-banner-darken");
                 const stretch = { trigger: over, start: "top bottom", end: "top top", scrub: lenis ? true : 1 };
                 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -1141,10 +1142,10 @@
                 return `?${next.toString().replace(/=(&|$)/g, "$1")}`;
             };
             // The banner: moving up and no dark are no setting at all.
-            const moveNow = ["100", "150", "false"].includes(query.get("move")) ? query.get("move") : "50";
-            for (const value of ["50", "100", "150", "false"]) {
+            const moveNow = ["25", "50", "100", "false"].includes(query.get("move")) ? query.get("move") : "70";
+            for (const value of ["25", "50", "70", "100", "false"]) {
                 const a = document.getElementById(`move-${value}`);
-                a.href = link("move", value !== "50", value);
+                a.href = link("move", value !== "70", value);
                 if (value === moveNow) a.setAttribute("aria-current", "true");
             }
             document.getElementById("darken-off").href = link("darken", false);
