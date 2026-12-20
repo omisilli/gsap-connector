@@ -39,11 +39,11 @@ added in a later release then reaches you with no new import line.
 ### Without a build step
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/gsap-connector@1.2.1/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/gsap-connector@1.2.2/index.css" />
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrollTrigger.min.js"></script>
 <script type="module">
-    import { connectGsap } from "https://cdn.jsdelivr.net/npm/@plusguard/gsap-connector@1.2.1/dist/index.js";
+    import { connectGsap } from "https://cdn.jsdelivr.net/npm/@plusguard/gsap-connector@1.2.2/dist/index.js";
 
     gsap.registerPlugin(ScrollTrigger);
     connectGsap({ gsap, ScrollTrigger });
