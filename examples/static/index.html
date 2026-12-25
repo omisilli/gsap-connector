@@ -63,7 +63,8 @@
                 border-radius: 0.35em;
                 background: color-mix(in srgb, var(--fg) 8%, transparent);
             }
-            main {
+            /* The page's column; what runs edge to edge stands between two. */
+            .page {
                 max-width: 46rem;
                 margin: 0 auto;
                 padding: 4rem 1.25rem;
@@ -116,6 +117,8 @@
                     Menlo,
                     monospace;
                 white-space: pre;
+                overflow-x: auto; /* a narrow phone: the line scrolls, not the page */
+                min-height: calc(3lh + 1.5rem + 2px); /* its three lines, before they are there */
                 padding: 0.75rem 1rem;
                 border: 1px solid var(--line);
                 border-radius: 0.75rem;
@@ -137,7 +140,7 @@
             }
 
             .space {
-                height: 70vh;
+                height: 70svh;
             }
             .card {
                 width: 6rem;
@@ -148,7 +151,7 @@
 
             /* Pinned: the section stays while its strip slides across. */
             .pin {
-                height: 100vh;
+                height: 100svh;
                 overflow: hidden;
                 display: flex;
                 align-items: center;
@@ -161,7 +164,7 @@
             }
             .strip div {
                 flex: 0 0 min(70vw, 32rem);
-                height: 50vh;
+                height: 50svh;
                 border-radius: 0.75rem;
                 background: var(--surface);
                 border: 1px solid var(--line);
@@ -358,7 +361,9 @@
                 top: 0;
                 height: 100svh;
                 overflow: clip;
+                /* One cell the stage's own size — not the picture's. */
                 display: grid;
+                grid-template: minmax(0, 1fr) / minmax(0, 1fr);
                 isolation: isolate;
             }
             .pg-gsap-connector-reveal-stage > * {
@@ -455,11 +460,14 @@
                 background: color-mix(in srgb, #ff0033 9%, var(--bg));
             }
             /* ?growto=split, the example's own: the whole area on a
-               computer, 16:9 of the screen's width on a phone — one
-               breakpoint is all it takes. */
-            @media (max-width: 47.99rem) {
+               computer, 16:9 of the screen's width on a phone — the phone's
+               first, and one breakpoint. */
+            .pg-gsap-connector-grow.growto-split {
+                --pg-gsap-connector-grow-to-height: auto;
+            }
+            @media (min-width: 48rem) {
                 .pg-gsap-connector-grow.growto-split {
-                    --pg-gsap-connector-grow-to-height: auto;
+                    --pg-gsap-connector-grow-to-height: 100%;
                 }
             }
             /* What it grows to: an unseen box in the middle of the area. */
@@ -553,6 +561,9 @@
                 border: 1px solid var(--line);
                 border-radius: 999px;
             }
+            .row + .scheme {
+                margin-top: 0;
+            }
             .scheme button {
                 padding: 0.35rem 0.8rem;
                 margin: 0;
@@ -608,7 +619,7 @@
                 <div class="pg-imageGroup">
                     <picture>
                         <source media="(min-width: 48rem)" srcset="https://cdn.jsdelivr.net/gh/omisilli/video@v1.0.0/examples/media/film.jpg" width="1280" height="720" />
-                        <img src="https://cdn.jsdelivr.net/gh/omisilli/video@v1.0.0/examples/media/film-phone.jpg" width="608" height="1080" alt="" loading="lazy" />
+                        <img src="https://cdn.jsdelivr.net/gh/omisilli/video@v1.0.0/examples/media/film-phone.jpg" width="720" height="900" alt="" loading="lazy" />
                     </picture>
                     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
                 </div>
@@ -620,6 +631,7 @@
         <!-- What comes after it: one box, its own ground, over the banner. -->
         <div class="pg-gsap-connector-over" id="content">
         <main>
+        <div class="page">
             <header>
                 <h1>gsap-connector</h1>
                 <p>
@@ -715,7 +727,7 @@
             <div class="space"></div>
             <div class="card" id="card"></div>
             <div class="space"></div>
-        </main>
+        </div>
 
         <section class="pin" id="pin">
             <div class="strip" id="strip">
@@ -726,7 +738,7 @@
             </div>
         </section>
 
-        <main>
+        <div class="page">
             <section>
                 <h2>Pinned, with or without Lenis</h2>
                 <p>
@@ -777,13 +789,15 @@
                     <a id="length-100" href="?length=100">100svh</a>
                 </div>
             </section>
-        </main>
+        </div>
 
         <!-- The recipe: the photo, and a dark cover with the word in white
              over it, blended — the photo shows through the letters. -->
         <section class="pg-gsap-connector-reveal" id="reveal">
             <div class="pg-gsap-connector-reveal-stage">
-                <img src="./media/car.avif" alt="AUDI — a car, seen through the letters" />
+                <div class="pg-imageGroup">
+                    <img src="./media/car.avif" width="1920" height="1080" alt="AUDI — a car, seen through the letters" />
+                </div>
                 <div class="pg-gsap-connector-reveal-cover" aria-hidden="true"><span class="pg-gsap-connector-reveal-word">AUDI</span></div>
             </div>
         </section>
@@ -810,7 +824,7 @@
             })(document.getElementById("reveal"));
         </script>
 
-        <main>
+        <div class="page">
             <section>
                 <h2>After the recipe</h2>
                 <p>Scroll back up: the picture closes into the word again.</p>
@@ -847,13 +861,13 @@
                     <a id="growto-split" href="?growto=split">The whole area on a computer, 16:9 on a phone</a>
                 </div>
                 <p>
-                    A phone can have a video of its own: a <code>&lt;source&gt;</code> with <code>media</code>, the
-                    phone's first — the browser takes the first that fits, as the page loads. Here a phone gets
+                    A phone can have a video of its own: the last <code>&lt;source&gt;</code>, after a wider screen's
+                    with its <code>media</code> — the browser takes the first that fits, as the page loads. Here a phone gets
                     <code>grow-phone.mp4</code>, upright (9:16): grown, it fills the screen with little cut off;
                     at rest, in the 16:9 frame, its middle shows. A computer gets <code>grow.mp4</code>, 16:9.
                 </p>
             </section>
-        </main>
+        </div>
 
         <!-- The recipe: the section is the area it grows to; the video, with
              its buttons, in its middle. -->
@@ -861,9 +875,10 @@
             <div class="pg-gsap-connector-grow-to">
                 <div class="pg-gsap-connector-grow-frame" data-pg-gsap-connector-grow-muted>
                     <video muted loop playsinline preload="metadata" aria-label="A video that grows as it passes">
-                        <!-- The phone's own, upright (9:16): grown, it fills the screen. -->
-                        <source src="./media/grow-phone.mp4" media="(max-width: 47.99rem)" type="video/mp4" />
-                        <source src="./media/grow.mp4" type="video/mp4" />
+                        <!-- The last, without media, is the phone's own, upright
+                             (9:16): grown, it fills the screen. -->
+                        <source src="./media/grow.mp4" media="(min-width: 48rem)" type="video/mp4" />
+                        <source src="./media/grow-phone.mp4" type="video/mp4" />
                     </video>
                     <div class="pg-gsap-connector-grow-buttons">
                         <button type="button" data-pg-gsap-connector-grow-button="sound" aria-label="Sound on">
@@ -898,12 +913,13 @@
             })(document.currentScript.previousElementSibling, new URLSearchParams(location.search));
         </script>
 
-        <main>
+        <div class="page">
             <section>
                 <h2>After it</h2>
                 <p>Scroll back up: it grows and shrinks again, the other way.</p>
             </section>
             <div class="space"></div>
+        </div>
         </main>
         </div>
 

@@ -1,0 +1,879 @@
+<!doctype html>
+<!-- gsap-connector, in practice: the same page as examples/static, the way we
+     would build it on a site — with our other packages doing their part:
+
+     image              the banner's picture, the film's cover and the photo
+                          behind the word: a grey ground until each is there
+     skeleton           grey before the data: the banner's picture, words and
+                          card, the pinned strip's cards, the box that arrives
+                          late — each the size of the real one
+     loading-progress   the line along the top until all of it is there
+     fancybox           the film on the banner's card, opened large
+     scrollbar, Lenis   Plus Scroll: the page's scroll and its bar — what we
+                          recommend; the page works the same without them.
+                          The connector runs Lenis on GSAP's clock
+
+     And every picture a <picture>: AVIF where the browser takes it, JPEG where
+     not, and of either the file as wide as the picture is on this screen.
+
+     On the skeleton every site of ours has: .pg-body > .pg-bodyUp +
+     .pg-bodyDown. -->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>gsap-connector — in practice</title>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/image@2.1.2/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/skeleton@2.0.3/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/loading-progress@1.3.2/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/fancybox@1.1.0/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/scrollbar@1.1.4/index.css" />
+        <link rel="stylesheet" href="../example.css" />
+        <!-- Demo only, with demo.js below. -->
+        <link rel="stylesheet" href="../demo.css" />
+        <script>
+            // Light or dark before the first paint: the switch's choice — one for
+            // every example — or the system's.
+            (() => {
+                let choice = "system";
+                try {
+                    choice = localStorage.getItem("pg-example-scheme") || "system";
+                } catch {}
+                const dark = choice === "dark" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+                document.documentElement.dataset.scheme = dark ? "dark" : "light";
+            })();
+        </script>
+    </head>
+    <body>
+        <!-- Demo only: the box at the top left — how long the made-up server
+             takes. On a site, leave out demo.js and demo.css. -->
+        <script src="demo.js"></script>
+
+        <!-- Written "loading": it runs from the first paint, and fills once the
+             page has loaded and nothing on it is aria-busy any more. -->
+        <div data-pg-loading-progress data-pg-loading-progress-state="loading"></div>
+
+        <!-- Our own bar along the edge. -->
+        <div data-pg-scrollbar>
+            <div data-pg-scrollbar-grip><div data-pg-scrollbar-thumb></div></div>
+        </div>
+        <!-- The example's switch, ?nobar: without it, the browser's own shows. -->
+        <script>
+            if (new URLSearchParams(location.search).has("nobar")) document.currentScript.previousElementSibling.remove();
+        </script>
+
+        <!-- .pg-body, the skeleton: the page in .pg-bodyUp, the footer in
+             .pg-bodyDown. What is fixed over the page stands outside it. The
+             banner is first in .pg-bodyUp, and sticks for as long as that is. -->
+        <div class="pg-body">
+            <div class="pg-bodyUp">
+                <!-- Recipe — a banner the page slides over: first in .pg-bodyUp, sticky.
+                     Inside, any banner; here a picture, its words, and the film on a
+                     card. data-pg-gsap-connector-banner-darken: it darkens too. -->
+                <section class="pg-gsap-connector-banner" id="banner" aria-label="Istanbul from above">
+                    <!-- What the server sends is in #banner-answer, below; until then grey,
+                         in the same places. -->
+                    <div class="entrance" id="entrance" aria-busy="true" aria-label="Loading the banner">
+                        <div class="entrance-picture" data-pg-skeleton aria-hidden="true"></div>
+                        <div class="entrance-words" aria-hidden="true">
+                            <h2 data-pg-skeleton="text"></h2>
+                            <p data-pg-skeleton="text"></p>
+                        </div>
+                        <div class="entrance-card" aria-hidden="true">
+                            <div class="pg-imageGroup" data-pg-skeleton></div>
+                            <span data-pg-skeleton="text"></span>
+                        </div>
+                    </div>
+                    <div class="pg-gsap-connector-banner-shade" aria-hidden="true"></div>
+                </section>
+
+                <!-- What comes after it: one box, its own ground, over the banner. -->
+                <div class="pg-gsap-connector-over" id="content">
+                <main>
+                <div class="page" data-pg-scrollbar-gutter>
+                    <header>
+                        <h1>gsap-connector</h1>
+                        <p>
+                            GSAP's ScrollTrigger and the page, with or without Lenis. GSAP itself is loaded by the page —
+                            the connector takes it: <code>connectGsap({ gsap, ScrollTrigger, lenis })</code>.
+                        </p>
+                        <div class="row">
+                            <a id="lenis-on" href="?">With Lenis</a>
+                            <a id="lenis-off" href="?nolenis">Without Lenis</a>
+                            <a id="connector-off">Without the connector</a>
+                        </div>
+                        <div class="row">
+                            <a id="bar-on" href="?">Our scrollbar</a>
+                            <a id="bar-off" href="?nobar">Browser's</a>
+                        </div>
+                        <div class="scheme" role="group" aria-label="Colour scheme">
+                            <button type="button" data-scheme-choice="system">System</button>
+                            <button type="button" data-scheme-choice="light">Light</button>
+                            <button type="button" data-scheme-choice="dark">Dark</button>
+                        </div>
+                    </header>
+
+                    <section>
+                        <h2>What is running</h2>
+                        <div class="status" id="status"></div>
+                    </section>
+
+                    <section>
+                        <h2>Recipe — a banner the page slides over</h2>
+                        <p>
+                            The banner at the top stays where it is, and the page comes up over it — no package of its own:
+                            a little CSS and a tween or two. The banner is first in <code>.pg-bodyUp</code> and
+                            <code>position: sticky</code>; everything after it is one box with its own ground, above it. As
+                            the box comes, the banner moves up, slower than the page; once the box covers the screen the banner
+                            is hidden.
+                        </p>
+                        <p>
+                            One trigger, on the box: from its top at the screen's foot (<code>start: "top bottom"</code>) to
+                            its top at the screen's top (<code>end: "top top"</code>) — the scroll it takes to cover the
+                            banner, a screen's height on any screen. <code>yPercent: -70</code> moves the banner 70% of its
+                            own height in that time — a share of its height, not pixels, so a phone and a wide screen feel
+                            the same. With Lenis
+                            <code>scrub: true</code>, without it <code>scrub: 1</code> — smoothed once.
+                        </p>
+                        <p>
+                            How far it moves is <code>data-pg-gsap-connector-banner-move</code>, a share of its own height:
+                            <code>70</code> unless it says otherwise. Less is slower — <code>25</code> keeps it nearly where
+                            it is; <code>100</code> is as fast as the page — it goes with it. <code>false</code>: it stays
+                            where it is. Any number works.
+                        </p>
+                        <div class="row">
+                            <a id="move-25" href="?move=25">-25%</a>
+                            <a id="move-50" href="?move=50">-50%</a>
+                            <a id="move-70" href="?">-70%</a>
+                            <a id="move-100" href="?move=100">-100%</a>
+                            <a id="move-false" href="?move=false">Stays where it is</a>
+                        </div>
+                        <p>
+                            It darkens too, if you want it — off unless asked:
+                            <code>data-pg-gsap-connector-banner-darken</code> on the banner, and a dark from
+                            <code>0</code> to <code>1</code> comes over it as the box comes.
+                        </p>
+                        <div class="row">
+                            <a id="darken-off" href="?">No dark</a>
+                            <a id="darken-on" href="?darken">Darkens</a>
+                        </div>
+                        <p>
+                            The banner here is a picture, its words, and the film on a card, opened large by
+                            @plusguard/fancybox; any banner works the same — a slider, a video, words.
+                        </p>
+                    </section>
+
+                    <section>
+                        <h2>The page grows — the trigger moves with it</h2>
+                        <p>
+                            Content that arrives late — a list loaded after the page, an image, an accordion — moves
+                            everything below it. ScrollTrigger measures its start and end on load and resize only; the
+                            connector refreshes them when the page changes height. Grow the page, and the card's start in
+                            "What is running" moves with it, and the card widens in its place all the same — or, without
+                            the connector, both stay where they were. The box comes grey at once, as tall as it will be, and
+                            the line along the top runs until the server has answered: the triggers move once, not twice.
+                        </p>
+                        <div class="row">
+                            <button type="button" id="grow">Grow the page above the card</button>
+                            <button type="button" id="shrink">Take it away</button>
+                        </div>
+                    </section>
+
+                    <div class="grown" id="grown"></div>
+
+                    <section>
+                        <h2>A card that widens as it scrolls through</h2>
+                        <p>
+                            <code>scrub: true</code> — tied to the scroll itself: scroll back, it narrows. With Lenis the
+                            scroll glides, and the card glides with it.
+                        </p>
+                    </section>
+                    <div class="space"></div>
+                    <div class="card" id="card"></div>
+                    <div class="space"></div>
+                </div>
+
+                <section class="pin" id="pin">
+                    <div class="strip" id="strip" aria-busy="true" aria-label="Loading the cards">
+                        <div data-pg-skeleton aria-hidden="true"></div>
+                        <div data-pg-skeleton aria-hidden="true"></div>
+                        <div data-pg-skeleton aria-hidden="true"></div>
+                        <div data-pg-skeleton aria-hidden="true"></div>
+                    </div>
+                </section>
+
+                <div class="page" data-pg-scrollbar-gutter>
+                    <section>
+                        <h2>Pinned, with or without Lenis</h2>
+                        <p>
+                            The section above stood still while its strip slid across — <code>pin: true</code>, scrubbed
+                            by the scroll. Pinning adds height to the page; the connector refreshes the triggers after it. Its
+                            cards come from the server: the grey ones are as wide, so the strip slides the same distance.
+                        </p>
+                    </section>
+                    <section>
+                        <h2>A reload, or a link with a #, lands in the right place</h2>
+                        <p>
+                            Reload the page down here: you are where you were. With Lenis, this page makes its triggers
+                            only after Lenis has loaded — after the page itself — so the pin adds its height to a page the
+                            browser has already measured, and the scroll would come back short by that height. The
+                            connector keeps the scroll for the tab and puts it back once the triggers are refreshed.
+                        </p>
+                        <p>
+                            An address with a <code>#</code> goes straight to its element — a link shared to the recipe
+                            below opens on the recipe, not a pin's height above it. Open it in a new tab; then the same
+                            without the connector, and see where it lands. A hidden element (a closed tab) is left to the
+                            page's own anchor code; <code>restoreScroll: false</code> turns all of this off.
+                        </p>
+                        <div class="row">
+                            <a id="hash-on" href="#reveal" target="_blank">Open #reveal in a new tab</a>
+                            <a id="hash-off" href="?off#reveal" target="_blank">The same, without the connector</a>
+                        </div>
+                    </section>
+                    <section>
+                        <h2>Recipe — a word that opens onto a picture</h2>
+                        <p>
+                            No package of its own: plain GSAP, a few lines below. The picture shows only through the
+                            letters; as the scroll goes on the word comes at you from inside the U and leaves the screen,
+                            the picture opening out of the letter — and the moment the picture is whole, the page scrolls on.
+                            Every time: scroll back, and it closes again. Only the first time: once open, it stays open and
+                            shrinks to one screen — no stretch to wait through, up or down, and a reload keeps it so —
+                            <code>data-pg-gsap-connector-reveal="once"</code> on the section.
+                        </p>
+                        <div class="row">
+                            <a id="play-always" href="?">Every time</a>
+                            <a id="play-once" href="?once">Only the first time</a>
+                        </div>
+                        <p>
+                            How fast: the scroll the scene takes, <code>--pg-gsap-connector-reveal-length</code> in the CSS —
+                            225svh by default, a little over two screens. Shorter is faster.
+                        </p>
+                        <div class="row">
+                            <a id="length-225" href="?">225svh</a>
+                            <a id="length-150" href="?length=150">150svh</a>
+                            <a id="length-100" href="?length=100">100svh</a>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- The recipe: the photo, and a dark cover with the word in white
+                     over it, blended — the photo shows through the letters. -->
+                <section class="pg-gsap-connector-reveal" id="reveal">
+                    <div class="pg-gsap-connector-reveal-stage">
+                        <!-- Grey, and the word reads in it, until the photo is there. -->
+                        <div class="pg-imageGroup" data-pg-image-frame>
+                            <picture>
+                                <source
+                                    type="image/avif"
+                                    srcset="../images/car-960.avif 960w, ../images/car-1440.avif 1440w, ../images/car-1920.avif 1920w"
+                                    sizes="max(100vw, 177.78svh)"
+                                />
+                                <img
+                                    data-pg-image
+                                    loading="lazy"
+                                    src="../images/car-1440.jpg"
+                                    srcset="../images/car-960.jpg 960w, ../images/car-1440.jpg 1440w, ../images/car-1920.jpg 1920w"
+                                    sizes="max(100vw, 177.78svh)"
+                                    width="1920"
+                                    height="1080"
+                                    alt="AUDI — a car, seen through the letters"
+                                />
+                            </picture>
+                        </div>
+                        <div class="pg-gsap-connector-reveal-cover" aria-hidden="true"><span class="pg-gsap-connector-reveal-word">AUDI</span></div>
+                    </div>
+                </section>
+                <!-- The example's switches, ?once and ?length: the settings, written
+                     as the HTML is read. -->
+                <script>
+                    (function (scene, query) {
+                        if (query.has("once")) scene.setAttribute("data-pg-gsap-connector-reveal", "once");
+                        var length = query.get("length");
+                        if (length && /^\d+$/.test(length)) scene.style.setProperty("--pg-gsap-connector-reveal-length", length + "svh");
+                    })(document.currentScript.previousElementSibling, new URLSearchParams(location.search));
+                </script>
+                <!-- The recipe's early part, right after the section: played already in
+                     this tab, it is one screen tall before the page is drawn — so a
+                     reload lands where it was, not a scene's height away. -->
+                <script>
+                    (function (scene) {
+                        try {
+                            var key = "pg-gsap-connector-reveal:" + location.pathname + "#" + scene.id;
+                            if (scene.getAttribute("data-pg-gsap-connector-reveal") === "once" && sessionStorage.getItem(key)) {
+                                scene.setAttribute("data-pg-gsap-connector-reveal-played", "");
+                            }
+                        } catch (e) {}
+                    })(document.getElementById("reveal"));
+                </script>
+
+                <div class="page" data-pg-scrollbar-gutter>
+                    <section>
+                        <h2>After the recipe</h2>
+                        <p>Scroll back up: the picture closes into the word again.</p>
+                    </section>
+                    <section>
+                        <h2>Recipe — a video that grows as it passes</h2>
+                        <p>
+                            No package of its own either: plain GSAP. A 16:9 video in the page; as it comes to the middle of
+                            the screen it grows, and as the page goes on it shrinks back to its place. Nothing is pinned —
+                            the page scrolls on all the while. It plays while it is in sight and stops when it is not —
+                            unless you stopped it: then it waits for you. Its buttons, at the bottom right: sound, play /
+                            pause and full screen.
+                        </p>
+                        <p>
+                            Or it waits for play from the start — <code>data-pg-gsap-connector-grow-autoplay="false"</code>
+                            on the section; once played, it plays in sight like the other. A picture to show while it
+                            waits is the video's own <code>poster</code>.
+                        </p>
+                        <div class="row">
+                            <a id="autoplay-on" href="?">Plays in sight</a>
+                            <a id="autoplay-off" href="?autoplay=off">Waits for play</a>
+                        </div>
+                        <p>
+                            The light pink is the area kept for it, one screen: nothing around moves or is covered. What
+                            it grows to is a box in its middle — the whole area, or less: CSS,
+                            <code>--pg-gsap-connector-grow-to-width</code> and <code>-to-height</code>. Its size at rest,
+                            <code>--pg-gsap-connector-grow-width</code>, and its corners,
+                            <code>--pg-gsap-connector-grow-radius</code>.
+                        </p>
+                        <div class="row">
+                            <a id="growto-full" href="?">The whole area</a>
+                            <a id="growto-wide" href="?growto=wide">The page's width, 16:9</a>
+                            <a id="growto-1200" href="?growto=1200">Up to 1200px, 16:9</a>
+                            <a id="growto-split" href="?growto=split">The whole area on a computer, 16:9 on a phone</a>
+                        </div>
+                        <p>
+                            A phone can have a video of its own: the last <code>&lt;source&gt;</code>, after a wider screen's
+                            with its <code>media</code> — the browser takes the first that fits, as the page loads. Here a phone gets
+                            <code>grow-phone.mp4</code>, upright (9:16): grown, it fills the screen with little cut off;
+                            at rest, in the 16:9 frame, its middle shows. A computer gets <code>grow.mp4</code>, 16:9.
+                        </p>
+                    </section>
+                </div>
+
+                <!-- The recipe: the section is the area it grows to; the video, with
+                     its buttons, in its middle. -->
+                <section class="pg-gsap-connector-grow" id="grow-video">
+                    <div class="pg-gsap-connector-grow-to">
+                        <div class="pg-gsap-connector-grow-frame" data-pg-gsap-connector-grow-muted>
+                            <video muted loop playsinline preload="metadata" aria-label="A video that grows as it passes">
+                                <!-- The last, without media, is the phone's own, upright
+                                     (9:16): grown, it fills the screen. -->
+                                <source src="../../static/media/grow.mp4" media="(min-width: 48rem)" type="video/mp4" />
+                                <source src="../../static/media/grow-phone.mp4" type="video/mp4" />
+                            </video>
+                            <div class="pg-gsap-connector-grow-buttons">
+                                <button type="button" data-pg-gsap-connector-grow-button="sound" aria-label="Sound on">
+                                    <svg class="is-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 9l5 6M22 9l-5 6" /></svg>
+                                    <svg class="is-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12" /></svg>
+                                </button>
+                                <button type="button" data-pg-gsap-connector-grow-button="play" aria-label="Play">
+                                    <svg class="is-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+                                    <svg class="is-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14" /></svg>
+                                </button>
+                                <button type="button" data-pg-gsap-connector-grow-button="fullscreen" aria-label="Full screen">
+                                    <svg class="is-expand" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+                                    <svg class="is-shrink" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <script>
+                    // ?growto, ?autoplay: what it grows to, whether it plays by
+                    // itself — the settings, written as the HTML is read. Not set:
+                    // the whole area, and it plays in sight.
+                    (function (scene, query) {
+                        var to = query.get("growto");
+                        if (query.get("autoplay") === "off") scene.setAttribute("data-pg-gsap-connector-grow-autoplay", "false");
+                        if (to === "wide") scene.style.setProperty("--pg-gsap-connector-grow-to-height", "auto");
+                        if (to === "split") scene.classList.add("growto-split");
+                        if (to === "1200") {
+                            scene.style.setProperty("--pg-gsap-connector-grow-to-width", "min(100%, 1200px)");
+                            scene.style.setProperty("--pg-gsap-connector-grow-to-height", "auto");
+                        }
+                    })(document.currentScript.previousElementSibling, new URLSearchParams(location.search));
+                </script>
+
+                <div class="page" data-pg-scrollbar-gutter>
+                    <section>
+                        <h2>After it</h2>
+                        <p>Scroll back up: it grows and shrinks again, the other way.</p>
+                    </section>
+                    <div class="space"></div>
+                </div>
+                </main>
+                </div>
+            </div>
+            <div class="pg-bodyDown">
+                <footer data-pg-scrollbar-gutter>A footer, after the page: the banner has let go by then.</footer>
+            </div>
+        </div>
+
+        <!-- What the server would answer with: the banner. -->
+        <template id="banner-answer">
+            <div class="pg-imageGroup entrance-picture" data-pg-image-frame>
+                <picture>
+                    <source
+                        media="(min-width: 48rem)"
+                        type="image/avif"
+                        srcset="../images/city-960.avif 960w, ../images/city-1440.avif 1440w, ../images/city-1920.avif 1920w"
+                        sizes="max(100vw, 177.78svh)"
+                        width="1920"
+                        height="1080"
+                    />
+                    <source
+                        media="(min-width: 48rem)"
+                        srcset="../images/city-960.jpg 960w, ../images/city-1440.jpg 1440w, ../images/city-1920.jpg 1920w"
+                        sizes="max(100vw, 177.78svh)"
+                        width="1920"
+                        height="1080"
+                    />
+                    <source
+                        type="image/avif"
+                        srcset="../images/city-phone-400.avif 400w, ../images/city-phone-608.avif 608w"
+                        sizes="max(100vw, 56.3svh)"
+                    />
+                    <img
+                        data-pg-image
+                        fetchpriority="high"
+                        src="../images/city-phone-608.jpg"
+                        srcset="../images/city-phone-400.jpg 400w, ../images/city-phone-608.jpg 608w"
+                        sizes="max(100vw, 56.3svh)"
+                        width="608"
+                        height="1080"
+                        alt=""
+                    />
+                </picture>
+            </div>
+            <div class="entrance-words">
+                <h2>The city, from above</h2>
+                <p>Scroll, and the page comes up over the picture. The film waits on the card and opens large.</p>
+            </div>
+            <a
+                class="entrance-card"
+                href="https://cdn.jsdelivr.net/gh/omisilli/video@v1.0.0/examples/media/film-phone.mp4"
+                data-pg-fancybox="entrance"
+                data-pg-fancybox-files="https://cdn.jsdelivr.net/gh/omisilli/video@v1.0.0/examples/media/film.mp4 48rem"
+                data-pg-fancybox-caption="Cities by the water"
+            >
+                <div class="pg-imageGroup" data-pg-image-frame>
+                    <picture>
+                        <source
+                            media="(min-width: 48rem)"
+                            type="image/avif"
+                            srcset="../images/film-320.avif 320w, ../images/film-640.avif 640w, ../images/film-960.avif 960w"
+                            sizes="17rem"
+                            width="1280"
+                            height="720"
+                        />
+                        <source
+                            media="(min-width: 48rem)"
+                            srcset="../images/film-320.jpg 320w, ../images/film-640.jpg 640w, ../images/film-960.jpg 960w"
+                            sizes="17rem"
+                            width="1280"
+                            height="720"
+                        />
+                        <source
+                            type="image/avif"
+                            srcset="../images/film-phone-360.avif 360w, ../images/film-phone-720.avif 720w"
+                            sizes="13.5rem"
+                        />
+                        <img
+                            data-pg-image
+                            loading="lazy"
+                            src="../images/film-phone-360.jpg"
+                            srcset="../images/film-phone-360.jpg 360w, ../images/film-phone-720.jpg 720w"
+                            sizes="13.5rem"
+                            width="720"
+                            height="900"
+                            alt=""
+                        />
+                    </picture>
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+                </div>
+                <span><b>Watch the film</b> 40 sec</span>
+            </a>
+        </template>
+
+        <!-- GSAP: the page's own, loaded once. -->
+        <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrollTrigger.min.js"></script>
+        <script type="module">
+            import { connectGsap } from "https://cdn.jsdelivr.net/npm/@plusguard/gsap-connector@1.2.2/dist/index.js";
+            import { initFancybox } from "https://cdn.jsdelivr.net/npm/@plusguard/fancybox@1.1.0/dist/index.js";
+            import { initImage } from "https://cdn.jsdelivr.net/npm/@plusguard/image@2.1.2/dist/index.js";
+            import { initLoadingProgress, startLoading } from "https://cdn.jsdelivr.net/npm/@plusguard/loading-progress@1.3.2/dist/index.js";
+            import { initScrollbar } from "https://cdn.jsdelivr.net/npm/@plusguard/scrollbar@1.1.4/dist/index.js";
+
+            /* ---------- The packages ---------- */
+
+            // Before Lenis is waited for: none of these needs it.
+            initLoadingProgress();
+            initImage();
+            initScrollbar();
+            // The banner's card: its film opens in fancybox's window.
+            initFancybox();
+
+            /* ---------- The server ---------- */
+
+            // On a site: await (await fetch("/api/cards")).json(). Here a timer is the
+            // server: it takes as long as the box at the top left says.
+            const server = (answer) => new Promise((done) => setTimeout(done, window.pgDemo.ms, answer));
+
+            // The banner's picture, words and card, with the page itself — whose line
+            // at the top waits for whatever is aria-busy. In place of the grey, as tall:
+            // the banner is a screen high from the start, so the page below does not wait.
+            server(document.getElementById("banner-answer").content).then((answer) => {
+                const box = document.getElementById("entrance");
+                box.replaceChildren(answer);
+                box.setAttribute("aria-busy", "false");
+                box.removeAttribute("aria-label");
+            });
+
+            // The strip's cards: in place of grey ones, the same size.
+            server(["1", "2", "3", "4"]).then((cards) => {
+                const list = document.getElementById("strip");
+                list.innerHTML = cards.map((card) => `<div>${card}</div>`).join("");
+                list.setAttribute("aria-busy", "false");
+                list.removeAttribute("aria-label");
+            });
+
+            /* ---------- GSAP, Lenis and the connector ---------- */
+
+            const { gsap, ScrollTrigger } = window;
+            gsap.registerPlugin(ScrollTrigger);
+
+            const query = new URLSearchParams(location.search);
+            const withLenis = !query.has("nolenis");
+            const connected = !query.has("off");
+
+            // Lenis with its own loop — the connector switches it to GSAP's
+            // ticker. ?nolenis: none.
+            let lenis = null;
+            if (withLenis) {
+                const { default: Lenis } = await import("https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.mjs");
+                // autoToggle: stopped while fancybox's window locks the page.
+                lenis = new Lenis({ autoRaf: true, autoToggle: true });
+            }
+            // Plus Scroll — Lenis with our own bar: nothing to hand over, the bar reads
+            // the real scroll. Taken hold of, a glide still running stops there.
+            document
+                .querySelector('[data-pg-scrollbar=""]')
+                ?.addEventListener("pointerdown", () => lenis?.scrollTo(lenis.scroll, { immediate: true }));
+
+            // The one line. ?off leaves it out: Lenis and ScrollTrigger then
+            // never meet, and nothing refreshes the triggers.
+            if (connected) connectGsap({ gsap, ScrollTrigger, lenis });
+
+            // Recipe — a banner the page slides over. One stretch of scroll:
+            // the box after the banner, from its top at the screen's foot to
+            // its top at the screen's top — it has covered the banner then.
+            // Over it the banner moves up -move of its own height — 70 unless
+            // it says otherwise, or false (yPercent, so every screen feels the
+            // same) — and, with -darken, its dark comes in.
+            // One smoothing: Lenis glides already; without it, scrub: 1 does.
+            {
+                const banner = document.getElementById("banner");
+                // The example's switches, written as settings: ?move, ?darken.
+                if (query.has("move")) banner.setAttribute("data-pg-gsap-connector-banner-move", query.get("move"));
+                if (query.has("darken")) banner.setAttribute("data-pg-gsap-connector-banner-darken", "");
+
+                const over = document.getElementById("content");
+                const move = banner.getAttribute("data-pg-gsap-connector-banner-move");
+                const by = move === "false" ? 0 : Number(move) || 70;
+                const darkens = banner.hasAttribute("data-pg-gsap-connector-banner-darken");
+                const stretch = { trigger: over, start: "top bottom", end: "top top", scrub: lenis ? true : 1 };
+                if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                    if (by) gsap.fromTo(banner, { yPercent: 0 }, { yPercent: -by, ease: "none", scrollTrigger: stretch });
+                    if (darkens) {
+                        gsap.fromTo(".pg-gsap-connector-banner-shade", { opacity: 0 }, { opacity: 1, ease: "none", scrollTrigger: stretch });
+                    }
+                }
+                // Covered: hidden — not drawn, not reached by a key. A film or
+                // a slider in it would be held here, and go on as it shows.
+                const COVERED = "data-pg-gsap-connector-banner-covered";
+                const cover = (st) => {
+                    const covered = st.progress >= 1;
+                    if (covered !== banner.hasAttribute(COVERED)) banner.toggleAttribute(COVERED, covered);
+                };
+                // onRefresh: a reload, or a # link, that lands below it.
+                ScrollTrigger.create({ trigger: over, start: "top bottom", end: "top top", onUpdate: cover, onRefresh: cover });
+            }
+
+            gsap.fromTo(
+                "#card",
+                { width: "6rem" },
+                {
+                    width: "100%",
+                    ease: "none",
+                    scrollTrigger: { trigger: "#card", start: "top 85%", end: "top 25%", scrub: true },
+                },
+            );
+
+            const strip = document.getElementById("strip");
+            gsap.to(strip, {
+                x: () => -(strip.scrollWidth - innerWidth),
+                ease: "none",
+                scrollTrigger: {
+                    trigger: "#pin",
+                    start: "top top",
+                    end: () => `+=${strip.scrollWidth - innerWidth}`,
+                    scrub: true,
+                    pin: true,
+                    invalidateOnRefresh: true,
+                },
+            });
+
+            // Recipe — a word that opens onto a picture: the word grows from
+            // the point its CSS gives (--pg-gsap-connector-reveal-origin) until
+            // its stroke covers the screen; only at the end (0.85–1) does the
+            // cover fade — for a word whose point sits on a gap, so nothing
+            // half-dark slides across. The timeline ends as the picture is
+            // whole, and the section scrolls on at once — no hold.
+            // One smoothing: Lenis glides already; without it, scrub: 1 does.
+            //
+            // data-pg-gsap-connector-reveal="once": once the picture is whole
+            // the scene lets go of the scroll, stays open and shrinks to one
+            // screen, remembered for this tab. Not set: every time, both ways.
+            const reveal = document.getElementById("reveal");
+            const PLAYED = "data-pg-gsap-connector-reveal-played";
+            const playedKey = `pg-gsap-connector-reveal:${location.pathname}#${reveal.id}`;
+            const once = reveal.getAttribute("data-pg-gsap-connector-reveal") === "once";
+
+            // Whole: the trigger goes, the timeline stays — finished; and the
+            // section is one screen from now on. st.animation, not a variable:
+            // on a load below the section the first refresh comes while the
+            // timeline is still being made.
+            const stayOpen = (st) => {
+                if (st.progress < 0.99) return;
+                const timeline = st.animation;
+                st.kill(false, true);
+                gsap.to(timeline, { progress: 1, duration: 0.4, ease: "power1.out" });
+                try {
+                    sessionStorage.setItem(playedKey, "1");
+                } catch {}
+                // The page above is shorter now: the scroll moves with it,
+                // so the screen shows just what it did.
+                const stage = reveal.firstElementChild;
+                const before = stage.getBoundingClientRect().top;
+                reveal.setAttribute(PLAYED, "");
+                const shift = stage.getBoundingClientRect().top - before;
+                if (shift) {
+                    const top = scrollY + shift;
+                    if (lenis) lenis.scrollTo(top, { immediate: true, force: true });
+                    else scrollTo({ top, behavior: "instant" });
+                }
+                requestAnimationFrame(() => ScrollTrigger.refresh()); // the page below moved
+            };
+
+            if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+                gsap.set(".pg-gsap-connector-reveal-cover", { autoAlpha: 0 });
+            } else if (!reveal.hasAttribute(PLAYED)) {
+                gsap.timeline({
+                    scrollTrigger: {
+                        trigger: reveal,
+                        start: "top top",
+                        end: "bottom bottom",
+                        scrub: lenis ? true : 1,
+                        onUpdate: once ? stayOpen : undefined,
+                        onRefresh: once ? stayOpen : undefined, // a load below it
+                    },
+                })
+                    .fromTo(".pg-gsap-connector-reveal-word", { scale: 1 }, { scale: 60, ease: "power3.in", duration: 1 }, 0)
+                    .fromTo(".pg-gsap-connector-reveal-cover", { autoAlpha: 1 }, { autoAlpha: 0, ease: "power1.inOut", duration: 0.15 }, 0.85);
+            }
+
+            // Recipe — a video that grows as it passes: from the moment the
+            // section's top is 60% down the screen it grows, full as the
+            // section fills the screen, held a moment, and shrinks back as it
+            // leaves — 0.2–0.45 grows, 0.55–0.8 shrinks, of a trigger that
+            // runs from the section coming in to it going out. Only the
+            // progress moves; the CSS turns it into a size.
+            // One smoothing: Lenis glides already; without it, scrub: 1 does.
+            const growReduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (!growReduced) {
+                const frame = document.querySelector("#grow-video .pg-gsap-connector-grow-frame");
+                gsap.timeline({
+                    scrollTrigger: { trigger: "#grow-video", start: "top bottom", end: "bottom top", scrub: lenis ? true : 1 },
+                })
+                    .fromTo(frame, { "--pg-gsap-connector-grow-progress": 0 }, { "--pg-gsap-connector-grow-progress": 1, ease: "power1.inOut", duration: 0.25 }, 0.2)
+                    .to(frame, { "--pg-gsap-connector-grow-progress": 0, ease: "power1.inOut", duration: 0.25 }, 0.55)
+                    .set({}, {}, 1);
+            }
+
+            // Its video: plays while the section is in sight, stops when it is
+            // not — unless the viewer stopped it; then it waits for them. With
+            // data-pg-gsap-connector-grow-autoplay="false", or reduced motion
+            // asked for, it waits from the start; once played, it plays in
+            // sight like the other. The buttons show what
+            // they do now: the frame carries -playing, -muted.
+            {
+                const scene = document.getElementById("grow-video");
+                const frame = scene.querySelector(".pg-gsap-connector-grow-frame");
+                const video = frame.querySelector("video");
+                const button = (name) => frame.querySelector(`[data-pg-gsap-connector-grow-button="${name}"]`);
+                const play = button("play");
+                const sound = button("sound");
+                const full = button("fullscreen");
+                // Waiting for the viewer: they stopped it, or it waits for play
+                // from the start (-autoplay="false"), or reduced motion.
+                let stopped = growReduced || scene.getAttribute("data-pg-gsap-connector-grow-autoplay") === "false";
+
+                const mark = (name, on) => (on ? frame.setAttribute(name, "") : frame.removeAttribute(name));
+                const show = () => {
+                    mark("data-pg-gsap-connector-grow-playing", !video.paused);
+                    mark("data-pg-gsap-connector-grow-muted", video.muted);
+                    play.setAttribute("aria-label", video.paused ? "Play" : "Pause");
+                    sound.setAttribute("aria-label", video.muted ? "Sound on" : "Sound off");
+                    full.setAttribute("aria-label", document.fullscreenElement === frame ? "Leave full screen" : "Full screen");
+                };
+                ["play", "pause", "volumechange"].forEach((type) => video.addEventListener(type, show));
+                document.addEventListener("fullscreenchange", show);
+
+                new IntersectionObserver(
+                    ([entry]) => {
+                        if (entry.isIntersecting && !stopped) video.play().catch(() => {});
+                        if (!entry.isIntersecting) video.pause();
+                    },
+                    { threshold: 0.25 },
+                ).observe(scene);
+
+                play.addEventListener("click", () => {
+                    stopped = !video.paused;
+                    if (stopped) video.pause();
+                    else video.play().catch(() => {});
+                });
+                sound.addEventListener("click", () => (video.muted = !video.muted));
+                full.addEventListener("click", () => {
+                    // Refused (a frame, a setting): nothing happens.
+                    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+                    else if (frame.requestFullscreen) frame.requestFullscreen().catch(() => {});
+                    else video.webkitEnterFullscreen?.(); // iPhone: the video alone
+                });
+
+                show();
+            }
+
+            // The page grows: late content above the card. Its box at once, grey and as
+            // tall — the page changes height here, once — then what it holds. The page
+            // has loaded: startLoading runs the line again.
+            const grown = document.getElementById("grown");
+            document.getElementById("grow").addEventListener("click", async () => {
+                const box = document.createElement("div");
+                box.setAttribute("data-pg-skeleton", "");
+                box.setAttribute("aria-busy", "true");
+                box.setAttribute("aria-label", "Loading");
+                grown.append(box);
+                const done = startLoading();
+                box.textContent = await server("Arrived late — 200px");
+                for (const name of ["data-pg-skeleton", "aria-busy", "aria-label"]) box.removeAttribute(name);
+                done();
+            });
+            document.getElementById("shrink").addEventListener("click", () => grown.lastElementChild?.remove());
+
+            // The switches — each link keeps the others — and what is running.
+            const link = (name, on, value = "") => {
+                const next = new URLSearchParams(query);
+                if (on) next.set(name, value);
+                else next.delete(name);
+                return `?${next.toString().replace(/=(&|$)/g, "$1")}`;
+            };
+            // The banner: moving up and no dark are no setting at all.
+            const moveNow = ["25", "50", "100", "false"].includes(query.get("move")) ? query.get("move") : "70";
+            for (const value of ["25", "50", "70", "100", "false"]) {
+                const a = document.getElementById(`move-${value}`);
+                a.href = link("move", value !== "70", value);
+                if (value === moveNow) a.setAttribute("aria-current", "true");
+            }
+            document.getElementById("darken-off").href = link("darken", false);
+            document.getElementById("darken-on").href = link("darken", true);
+            document.getElementById(query.has("darken") ? "darken-on" : "darken-off").setAttribute("aria-current", "true");
+            document.getElementById("lenis-on").href = link("nolenis", false);
+            document.getElementById("lenis-off").href = link("nolenis", true);
+            document.getElementById(withLenis ? "lenis-on" : "lenis-off").setAttribute("aria-current", "true");
+            document.getElementById("bar-on").href = link("nobar", false);
+            document.getElementById("bar-off").href = link("nobar", true);
+            document.getElementById(query.has("nobar") ? "bar-off" : "bar-on").setAttribute("aria-current", "true");
+            const playOnce = document.getElementById("play-once");
+            document.getElementById("play-always").href = link("once", false);
+            playOnce.href = link("once", true);
+            document.getElementById(once ? "play-once" : "play-always").setAttribute("aria-current", "true");
+            // Choosing it again plays it again: the tab forgets it was played.
+            playOnce.addEventListener("click", () => {
+                try {
+                    sessionStorage.removeItem(playedKey);
+                } catch {}
+            });
+            // The scene's length; 225svh, the CSS's own, is no setting at all.
+            for (const length of ["225", "150", "100"]) {
+                document.getElementById(`length-${length}`).href = link("length", length !== "225", length);
+            }
+            document.getElementById(`length-${query.get("length") ?? "225"}`)?.setAttribute("aria-current", "true");
+            // What the video grows to; the whole screen is no setting at all.
+            const growTo = ["wide", "1200", "split"].includes(query.get("growto")) ? query.get("growto") : "full";
+            for (const to of ["full", "wide", "1200", "split"]) {
+                document.getElementById(`growto-${to}`).href = link("growto", to !== "full", to);
+            }
+            document.getElementById(`growto-${growTo}`).setAttribute("aria-current", "true");
+            const autoplayOff = query.get("autoplay") === "off";
+            document.getElementById("autoplay-on").href = link("autoplay", false);
+            document.getElementById("autoplay-off").href = link("autoplay", true, "off");
+            document.getElementById(autoplayOff ? "autoplay-off" : "autoplay-on").setAttribute("aria-current", "true");
+            // A shared link to the recipe: this page's switches, and #reveal.
+            document.getElementById("hash-on").href = `${link("off", false)}#reveal`;
+            document.getElementById("hash-off").href = `${link("off", true)}#reveal`;
+            const off = document.getElementById("connector-off");
+            off.href = link("off", connected);
+            off.textContent = connected ? "Without the connector" : "With the connector";
+            if (!connected) off.setAttribute("aria-current", "true");
+
+            const status = document.getElementById("status");
+            const show = () => {
+                const t = ScrollTrigger.getAll().find((st) => st.trigger?.id === "card");
+                status.textContent =
+                    `connector    : ${connected ? "on" : "off"}\n` +
+                    `Lenis        : ${lenis ? (lenis.options.autoRaf ? "its own loop" : "on GSAP's ticker") : "none — the browser's scroll"}\n` +
+                    `card trigger : starts at ${Math.round(t.start)}px`;
+            };
+            show();
+            ScrollTrigger.addEventListener("refresh", show);
+        </script>
+        <script>
+            // The colour-scheme switch: one choice for every example, kept in this
+            // browser — an example open in another tab follows it.
+            (() => {
+                const key = "pg-example-scheme";
+                const root = document.documentElement;
+                const system = matchMedia("(prefers-color-scheme: dark)");
+                const buttons = document.querySelectorAll("[data-scheme-choice]");
+                let choice = "system";
+                try {
+                    choice = localStorage.getItem(key) || "system";
+                } catch {}
+                const apply = () => {
+                    const dark = choice === "dark" || (choice === "system" && system.matches);
+                    root.dataset.scheme = dark ? "dark" : "light";
+                    buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.schemeChoice === choice)));
+                };
+                buttons.forEach((b) =>
+                    b.addEventListener("click", () => {
+                        choice = b.dataset.schemeChoice;
+                        try {
+                            localStorage.setItem(key, choice);
+                        } catch {}
+                        apply();
+                    }),
+                );
+                system.addEventListener("change", apply);
+                addEventListener("storage", (e) => {
+                    if (e.key !== key) return;
+                    choice = e.newValue || "system";
+                    apply();
+                });
+                apply();
+            })();
+        </script>
+    </body>
+</html>

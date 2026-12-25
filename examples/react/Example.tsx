@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
@@ -77,9 +77,9 @@ export function WidenOnScroll({ markers = false }: { markers?: boolean }) {
 /* Pinned: the section stands still while its strip slides across. Pinning
    adds height to the page; the connector refreshes the triggers after it.
 
-     .pin { height: 100vh; overflow: hidden; display: flex; align-items: center; }
+     .pin { height: 100svh; overflow: hidden; display: flex; align-items: center; }
      .strip { display: flex; gap: 1.5rem; padding-inline: 1.5rem; }
-     .strip div { flex: 0 0 min(70vw, 32rem); height: 50vh; } */
+     .strip div { flex: 0 0 min(70vw, 32rem); height: 50svh; } */
 export function PinnedStrip() {
     const section = useRef<HTMLElement>(null);
     const strip = useRef<HTMLDivElement>(null);
@@ -228,7 +228,9 @@ export function WordReveal({
                 suppressHydrationWarning // the early script may mark it played
             >
                 <div className="pg-gsap-connector-reveal-stage">
-                    <img src={src} alt={label} />
+                    <div className="pg-imageGroup">
+                        <img src={src} width={1920} height={1080} alt={label} />
+                    </div>
                     <div className="pg-gsap-connector-reveal-cover" aria-hidden="true">
                         <span
                             className="pg-gsap-connector-reveal-word"
@@ -268,18 +270,18 @@ export function WordReveal({
  * picture shown while it waits. It starts muted; the sound button turns
  * it on.
  *
- * phoneSrc: a phone's own video, chosen as the page loads by phoneMedia
- * (below 48rem by default) — <source media>, the browser's own choice.
- * What it grows to per screen size is the stylesheet's: a media query
- * setting --pg-gsap-connector-grow-to-height: auto on a phone gives 16:9
- * there, the whole area elsewhere. className and style go on the section,
+ * phoneSrc: a phone's own video; src is then for screens from wideMedia up
+ * (48rem by default), chosen as the page loads — <source media>, the
+ * browser's own choice. What it grows to per screen size is the
+ * stylesheet's: --pg-gsap-connector-grow-to-height: auto, and 100% from
+ * 48rem up, gives 16:9 on a phone, the whole area elsewhere. className and style go on the section,
  * for that: --pg-gsap-connector-grow-to-width / -to-height, -width (its
  * size at rest), -radius.
  */
 export function VideoGrow({
     src,
     phoneSrc,
-    phoneMedia = "(max-width: 47.99rem)",
+    wideMedia = "(min-width: 48rem)",
     poster,
     label,
     autoplay = true,
@@ -289,7 +291,7 @@ export function VideoGrow({
 }: {
     src: string;
     phoneSrc?: string;
-    phoneMedia?: string;
+    wideMedia?: string;
     poster?: string;
     label: string;
     autoplay?: boolean;
@@ -384,8 +386,8 @@ export function VideoGrow({
                     data-pg-gsap-connector-grow-muted={muted ? "" : undefined}
                 >
                     <video ref={video} src={phoneSrc ? undefined : src} poster={poster} muted loop playsInline preload="metadata" aria-label={label}>
-                        {phoneSrc && <source src={phoneSrc} media={phoneMedia} type="video/mp4" />}
-                        {phoneSrc && <source src={src} type="video/mp4" />}
+                        {phoneSrc && <source src={src} media={wideMedia} type="video/mp4" />}
+                        {phoneSrc && <source src={phoneSrc} type="video/mp4" />}
                     </video>
                     <div className="pg-gsap-connector-grow-buttons">
                         <button type="button" onClick={toggleSound} aria-label={muted ? "Sound on" : "Sound off"}>
@@ -543,7 +545,7 @@ export function BannerEntrance() {
                 <div className="pg-imageGroup">
                     <picture>
                         <source media="(min-width: 48rem)" srcSet={`${MEDIA}film.jpg`} width={1280} height={720} />
-                        <img src={`${MEDIA}film-phone.jpg`} width={608} height={1080} alt="" loading="lazy" />
+                        <img src={`${MEDIA}film-phone.jpg`} width={720} height={900} alt="" loading="lazy" />
                     </picture>
                     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M8 5.5v13l10.5-6.5z" />
@@ -634,6 +636,7 @@ export default function Example() {
 
             <SlideOverBanner banner={<BannerEntrance />} label="Istanbul from above" move={moveNow === "false" ? false : Number(moveNow)} darken={darken}>
             <main>
+            <div className="page">
                 <header>
                     <h1>gsap-connector</h1>
                     <p>
@@ -651,6 +654,7 @@ export default function Example() {
                             {connected ? "Without the connector" : "With the connector"}
                         </Switch>
                     </div>
+                    <SchemeSwitch />
                 </header>
 
                 <section>
@@ -748,11 +752,11 @@ export default function Example() {
                 <div className="space" />
                 <WidenOnScroll markers />
                 <div className="space" />
-            </main>
+            </div>
 
             <PinnedStrip />
 
-            <main>
+            <div className="page">
                 <section>
                     <h2>Pinned, with or without Lenis</h2>
                     <p>
@@ -822,7 +826,7 @@ export default function Example() {
                         ))}
                     </div>
                 </section>
-            </main>
+            </div>
 
             <WordReveal
                 id="reveal"
@@ -832,7 +836,7 @@ export default function Example() {
                 length={length === "225" ? undefined : `${length}svh`}
             />
 
-            <main>
+            <div className="page">
                 <section>
                     <h2>After the recipe</h2>
                     <p>Scroll back up: the picture closes into the word again.</p>
@@ -881,13 +885,14 @@ export default function Example() {
                         ))}
                     </div>
                     <p>
-                        A phone can have a video of its own: <code>phoneSrc</code>, a <code>&lt;source&gt;</code> with{" "}
-                        <code>media</code> — the browser takes the first that fits, as the page loads. Here a phone gets{" "}
+                        A phone can have a video of its own: <code>phoneSrc</code>, the last{" "}
+                        <code>&lt;source&gt;</code>, after a wider screen&apos;s with its <code>media</code> — the
+                        browser takes the first that fits, as the page loads. Here a phone gets{" "}
                         <code>grow-phone.mp4</code>, upright (9:16): grown, it fills the screen with little cut off; at
                         rest, in the 16:9 frame, its middle shows. A computer gets <code>grow.mp4</code>, 16:9.
                     </p>
                 </section>
-            </main>
+            </div>
 
             <VideoGrow
                 id="grow-video"
@@ -899,14 +904,62 @@ export default function Example() {
                 style={GROW_TO[growTo].style}
             />
 
-            <main>
+            <div className="page">
                 <section>
                     <h2>After it</h2>
                     <p>Scroll back up: it grows and shrinks again, the other way.</p>
                 </section>
                 <div className="space" />
+            </div>
             </main>
             </SlideOverBanner>
         </>
     );
+}
+
+/* ---------- The example's own: the colour scheme, one for every example ---- */
+
+function SchemeSwitch() {
+    const [choice, setChoice] = useScheme();
+    // Before the paint, not after it: no flash of the other one.
+    useLayoutEffect(() => {
+        const system = matchMedia("(prefers-color-scheme: dark)");
+        const apply = () => {
+            const dark = choice === "dark" || (choice === "system" && system.matches);
+            document.documentElement.dataset.scheme = dark ? "dark" : "light";
+        };
+        apply();
+        system.addEventListener("change", apply);
+        return () => system.removeEventListener("change", apply);
+    }, [choice]);
+    return (
+        <div className="scheme" role="group" aria-label="Colour scheme">
+            {["system", "light", "dark"].map((c) => (
+                <button key={c} type="button" aria-pressed={c === choice} onClick={() => setChoice(c)}>
+                    {c[0].toUpperCase() + c.slice(1)}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+function useScheme() {
+    const value = useSyncExternalStore(
+        listen,
+        () => localStorage.getItem("pg-example-scheme") || "system",
+        () => "system",
+    );
+    const set = (next: string) => {
+        localStorage.setItem("pg-example-scheme", next);
+        dispatchEvent(new Event("pg-example:kept"));
+    };
+    return [value, set] as const;
+}
+function listen(changed: () => void) {
+    addEventListener("storage", changed);
+    addEventListener("pg-example:kept", changed);
+    return () => {
+        removeEventListener("storage", changed);
+        removeEventListener("pg-example:kept", changed);
+    };
 }

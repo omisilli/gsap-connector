@@ -1,0 +1,645 @@
+/*
+ * The page's look, the same in the static and the React example: that of
+ * examples/static, with skeleton's grey in the cards the server sends. The
+ * recipes' own CSS is in here too, by its class: .pg-gsap-connector-….
+ */
+
+:root {
+    --bg: #f6f6f4;
+    --surface: #ffffff;
+    --fg: #18181b;
+    --muted: #6b6b72;
+    --line: #e4e4e0;
+    --accent: #2f5bea;
+    color-scheme: light;
+}
+/* Dark: as the switch says — or the system, its default. */
+:root[data-scheme="dark"] {
+    --bg: #111113;
+    --surface: #1b1b1f;
+    --fg: #ededef;
+    --muted: #9a9aa3;
+    --line: #2c2c31;
+    --accent: #7c9cff;
+    color-scheme: dark;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+}
+body {
+    font:
+        16px/1.6 system-ui,
+        -apple-system,
+        "Segoe UI",
+        Roboto,
+        sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+}
+code {
+    font:
+        0.85em/1.4 ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        monospace;
+    padding: 0.15em 0.4em;
+    border-radius: 0.35em;
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+/* The skeleton every site of ours stands on: the page above, the footer
+   below, at the screen's bottom however short the page is. */
+.pg-body {
+    width: 100%;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+}
+.pg-bodyUp {
+    width: 100%;
+    flex: 1;
+    position: relative;
+}
+.pg-bodyDown {
+    width: 100%;
+    overflow: hidden;
+}
+
+/* The page's column, in the middle of a box as wide as the page — so the
+   scrollbar's gutter is at the page's edge, not the column's. What runs edge to
+   edge stands between two of these, without a gutter. */
+.page {
+    padding: 4rem 1.25rem;
+    display: grid;
+    grid-template-columns: minmax(0, 43.5rem);
+    justify-content: center;
+    gap: 3rem;
+}
+
+footer {
+    padding: 3rem 1rem;
+    text-align: center;
+    color: var(--muted);
+    border-top: 1px solid var(--line);
+}
+
+/* Demo only (demo.css): the box stands on the banner and leaves with it — what
+   comes after runs edge to edge — so the page makes no room for it. */
+body .demo-wait {
+    position: absolute;
+}
+body main::before {
+    display: none;
+}
+h1 {
+    font-size: 1.6rem;
+}
+h2 {
+    font-size: 1.1rem;
+    margin-bottom: 0.5rem;
+}
+section > p,
+header > p {
+    color: var(--muted);
+    margin-bottom: 1rem;
+}
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+.row a,
+.row button {
+    font: inherit;
+    font-size: 0.9rem;
+    color: inherit;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--surface);
+    cursor: pointer;
+    text-decoration: none;
+}
+/* Text after a row of switches: not right against them. */
+.row:not(:last-child) {
+    margin-bottom: 1.25rem;
+}
+.row [aria-current="true"] {
+    background: var(--fg);
+    color: var(--bg);
+    border-color: var(--fg);
+}
+.status {
+    font:
+        0.85rem/1.6 ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        monospace;
+    white-space: pre;
+    overflow-x: auto; /* a narrow phone: the line scrolls, not the page */
+    min-height: calc(3lh + 1.5rem + 2px); /* its three lines, before they are there */
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--surface);
+}
+
+/* Content that arrives late: grows the page above the card. */
+.grown {
+    display: grid;
+    gap: 0.5rem;
+}
+.grown div {
+    height: 200px;
+    border-radius: 0.75rem;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+}
+/* Here: its own look. Until then skeleton's grey, as tall. */
+.grown div:not([data-pg-skeleton]) {
+    background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.space {
+    height: 70svh;
+}
+.card {
+    width: 6rem;
+    height: 10rem;
+    border-radius: 0.75rem;
+    background: var(--accent);
+}
+
+/* Pinned: the section stays while its strip slides across. */
+.pin {
+    height: 100svh;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+.strip {
+    display: flex;
+    gap: 1.5rem;
+    padding-inline: 1.5rem;
+}
+.strip div {
+    flex: 0 0 min(70vw, 32rem);
+    height: 50svh;
+    border-radius: 0.75rem;
+    display: grid;
+    place-items: center;
+    font-size: 2rem;
+    color: var(--muted);
+}
+/* Here: its own look. Until then skeleton's grey, the same size — so the
+   distance the strip slides is right from the start. */
+.strip div:not([data-pg-skeleton]) {
+    background: var(--surface);
+    border: 1px solid var(--line);
+}
+
+/*
+ * Recipe — a banner the page slides over. The banner is first in
+ * <body> and sticky: it stays at the top for the whole page, and
+ * what comes after it — one box, whole, its own ground — scrolls
+ * up over it. In the flow, so the page needs no margin of a
+ * screen's height, and the box begins right under it. The script
+ * moves the banner up a little slower as the box comes — and
+ * darkens it, if it says so; once the box covers the screen the
+ * banner is hidden.
+ */
+.pg-gsap-connector-banner {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: clip;
+    isolation: isolate;
+    background: #000;
+    /* The greys, on black. */
+    --pg-image-placeholder: rgb(127 127 127 / 0.35);
+    --pg-skeleton-color: rgb(127 127 127 / 0.35);
+}
+/* The dark that comes over it, words and all — only with
+   data-pg-gsap-connector-banner-darken; the script raises it. */
+.pg-gsap-connector-banner-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    background: #000;
+    opacity: 0;
+    pointer-events: none;
+}
+/* Covered: not drawn, not reached by a key. */
+.pg-gsap-connector-banner[data-pg-gsap-connector-banner-covered] {
+    visibility: hidden;
+}
+.pg-gsap-connector-over {
+    position: relative;
+    z-index: 1;
+    background: var(--bg);
+}
+
+/* The banner here: a picture, the words over it, and the film on a
+   card at the corner — as @plusguard/video's example has it. */
+/* What is in it comes from the server. Until then grey, in the same places and
+   as tall: a line for the title, two for the words — three on a narrow phone. */
+.entrance {
+    height: 100%;
+}
+.entrance-picture[data-pg-skeleton] {
+    --pg-skeleton-radius: 0;
+}
+.entrance-words {
+    --pg-skeleton-color: rgb(255 255 255 / 0.3);
+}
+.entrance-words h2 {
+    --pg-skeleton-last: 95%;
+}
+.entrance-words p {
+    --pg-skeleton-lines: 3;
+}
+@media (min-width: 23.4375rem) {
+    .entrance-words p {
+        --pg-skeleton-lines: 2;
+    }
+}
+.entrance-card {
+    --pg-skeleton-color: rgb(255 255 255 / 0.3);
+    --pg-skeleton-last: 100%;
+}
+.entrance-picture {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+}
+.entrance-picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.entrance-picture::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(transparent 25%, rgb(0 0 0 / 0.45) 60%, rgb(0 0 0 / 0.65));
+}
+.entrance-words {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    height: 100%;
+    padding: 1rem 1rem 13rem;
+    color: #fff;
+}
+.entrance-words h2 {
+    max-width: 14ch;
+    margin: 0;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+}
+.entrance-words p {
+    max-width: 34rem;
+    font-size: clamp(1rem, 1.4vw, 1.1875rem);
+}
+.entrance-card {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    width: 13.5rem;
+    color: #fff;
+    text-decoration: none;
+}
+.entrance-card .pg-imageGroup {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: 0.5rem;
+    overflow: hidden;
+}
+.entrance-card img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: scale 0.3s cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+/* A little dark, until the mouse is on it. */
+.entrance-card .pg-imageGroup::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #000;
+    opacity: 0.2;
+    transition: opacity 0.3s cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+.entrance-card .icon {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: auto;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    color: #000;
+    fill: currentColor;
+    background: #fff;
+}
+.entrance-card > span {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+}
+.entrance-card:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
+    border-radius: 0.25rem;
+}
+@media (hover: hover) {
+    .entrance-card:hover img {
+        scale: 1.05;
+    }
+    .entrance-card:hover .pg-imageGroup::after {
+        opacity: 0;
+    }
+}
+@media (min-width: 48rem) {
+    .entrance-words {
+        padding: 2rem 22rem 2rem 1.5rem;
+    }
+    .entrance-card {
+        right: 1.5rem;
+        bottom: 1.5rem;
+        width: 17rem;
+    }
+}
+@media (min-width: 64rem) {
+    .entrance-words {
+        padding: 2.5rem 24rem 2.5rem 2.5rem;
+    }
+    .entrance-card {
+        right: 2rem;
+        bottom: 2rem;
+    }
+}
+
+/*
+ * Recipe — a word that opens onto a picture. The section is one
+ * screen plus the scene tall from the first HTML; the stage
+ * sticks to the top while the scene scrolls by. CSS sticky, not
+ * GSAP's pin: a pin adds its height only once the script runs,
+ * and the browser has measured the page without it by then.
+ *
+ * --pg-gsap-connector-reveal-length: the scene — how far the page
+ * scrolls while the word grows and leaves. Shorter is faster.
+ * Set on the section or any parent; a breakpoint can set its
+ * own. Not set: 225svh.
+ */
+.pg-gsap-connector-reveal {
+    height: calc(100svh + var(--pg-gsap-connector-reveal-length, 225svh));
+    background: #000;
+}
+/* The stage: the photo, and over it a dark cover with the word
+   in white. The cover blends "darken": white keeps the photo,
+   the dark keeps the dark — the photo shows through the letters.
+   isolation keeps the blend to the stage. */
+.pg-gsap-connector-reveal-stage {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: clip;
+    /* One cell the stage's own size — not the picture's. */
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    isolation: isolate;
+}
+/* The photo's grey, before it is there: light enough to read the word in. */
+.pg-gsap-connector-reveal-stage .pg-imageGroup {
+    --pg-image-placeholder: #8f8f96;
+}
+.pg-gsap-connector-reveal-stage > * {
+    grid-area: 1 / 1;
+}
+.pg-gsap-connector-reveal-stage img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.pg-gsap-connector-reveal-cover {
+    display: grid;
+    place-items: center;
+    background: #000;
+    mix-blend-mode: darken;
+}
+/* The word.
+   --pg-gsap-connector-reveal-origin: the point it grows from, as fractions of the
+   word — set for the word, in its font. Put it in the middle of
+   a stroke near the centre: that stroke grows over the whole
+   screen and the picture opens out of the letter itself, nothing
+   sliding aside. For AUDI here, the right leg of the U (49.7–58.1%
+   across): 54%. Another word, font or letter-spacing — another
+   value; a breakpoint can set its own. Not set: the middle. */
+.pg-gsap-connector-reveal-word {
+    --pg-gsap-connector-reveal-origin: 54% 50%;
+    font: 900 min(28vw, 45svh) / 1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    color: #fff;
+    transform-origin: var(--pg-gsap-connector-reveal-origin, 50% 50%);
+}
+/* Played once already (data-pg-gsap-connector-reveal="once"): one
+   screen, the picture open — no scene left to wait through. */
+.pg-gsap-connector-reveal[data-pg-gsap-connector-reveal-played] {
+    height: 100svh;
+}
+[data-pg-gsap-connector-reveal-played] .pg-gsap-connector-reveal-cover {
+    visibility: hidden;
+}
+/* Reduced motion: the picture, open, one screen tall. */
+@media (prefers-reduced-motion: reduce) {
+    .pg-gsap-connector-reveal {
+        height: auto;
+    }
+}
+
+/*
+ * Recipe — a video that grows as it passes. 16:9 in the page; as
+ * it comes to the middle of the screen it grows, and as the page
+ * goes on it shrinks back. Nothing is pinned: the page scrolls on
+ * all the while.
+ *
+ * The section is the area kept for it — one screen, so nothing
+ * around moves or is covered — and the video sits in its middle.
+ * What it grows to is a box in the middle of that area: the whole
+ * area, or less. The size is CSS: GSAP only moves
+ * --pg-gsap-connector-grow-progress, 0 at rest to 1 grown, and the
+ * width, height and corners follow from it — a resize, a turned
+ * phone, needs nothing from the script.
+ *
+ * Set on the section or any parent; a breakpoint can set its own:
+ *   --pg-gsap-connector-grow-width     its width at rest — vw, rem
+ *                                      or px, not % (its height
+ *                                      is worked out from it);
+ *                                      16:9. Not set: min(60vw, 64rem)
+ *   --pg-gsap-connector-grow-radius    its corners at rest; grown,
+ *                                      none. Not set: 1.5rem
+ *   --pg-gsap-connector-grow-to-width  the width it grows to. Not
+ *                                      set: 100% — the area's width
+ *   --pg-gsap-connector-grow-to-height the height it grows to. Not
+ *                                      set: 100% — with 100% wide,
+ *                                      the whole area, the video
+ *                                      cropped to fill it; auto:
+ *                                      16:9 of the width, uncropped
+ *                                      (never taller than the area)
+ * The width at rest is meant to be less than the width grown.
+ *
+ * One screen is 100svh: the screen with the browser's bars shown,
+ * which does not change as they hide — 100dvh would, and the area
+ * would grow and shrink under the reader as a phone scrolls; 100vh
+ * on an iPhone is the screen with them hidden, taller than what
+ * shows while they are there.
+ */
+.pg-gsap-connector-grow {
+    height: 100svh;
+    /* One cell the area's own size — not the video's: a tall
+       video would stretch an auto row to its own height. */
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    /* The area kept for it: a light pink, to see it here. */
+    background: color-mix(in srgb, #ff0033 9%, var(--bg));
+}
+/* ?growto=split, the example's own: the whole area on a
+   computer, 16:9 of the screen's width on a phone — the phone's
+   first, and one breakpoint. */
+.pg-gsap-connector-grow.growto-split {
+    --pg-gsap-connector-grow-to-height: auto;
+}
+@media (min-width: 48rem) {
+    .pg-gsap-connector-grow.growto-split {
+        --pg-gsap-connector-grow-to-height: 100%;
+    }
+}
+/* What it grows to: an unseen box in the middle of the area. */
+.pg-gsap-connector-grow-to {
+    width: var(--pg-gsap-connector-grow-to-width, 100%);
+    height: var(--pg-gsap-connector-grow-to-height, 100%);
+    max-width: 100%;
+    max-height: 100%;
+    aspect-ratio: 16 / 9; /* used only when the height is auto */
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+}
+.pg-gsap-connector-grow-frame {
+    --rest: var(--pg-gsap-connector-grow-width, min(60vw, 64rem));
+    --p: var(--pg-gsap-connector-grow-progress, 0);
+    position: relative;
+    width: calc(var(--rest) + (100% - var(--rest)) * var(--p));
+    height: calc(var(--rest) * 9 / 16 + (100% - var(--rest) * 9 / 16) * var(--p));
+    border-radius: calc(var(--pg-gsap-connector-grow-radius, 1.5rem) * (1 - var(--p)));
+    overflow: clip;
+    background: #000;
+    /* The video's container: the frame has the size, the video fills it. */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+.pg-gsap-connector-grow-frame video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.pg-gsap-connector-grow-frame:fullscreen {
+    border-radius: 0;
+}
+.pg-gsap-connector-grow-frame:fullscreen video {
+    object-fit: contain;
+}
+/* Its buttons, at the bottom right: sound, play / pause, and
+   full screen. White, the rings softer than the icons. Each shows the
+   icon of what it does now. */
+.pg-gsap-connector-grow-buttons {
+    position: absolute;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    display: flex;
+    gap: 0.5rem;
+}
+.pg-gsap-connector-grow-buttons button {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    padding: 0;
+    border: 2px solid rgb(255 255 255 / 0.5);
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.2);
+    color: #fff;
+    cursor: pointer;
+}
+.pg-gsap-connector-grow-buttons button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
+}
+.pg-gsap-connector-grow-buttons svg {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.pg-gsap-connector-grow-frame:not([data-pg-gsap-connector-grow-playing]) .is-pause,
+[data-pg-gsap-connector-grow-playing] .is-play,
+.pg-gsap-connector-grow-frame:not([data-pg-gsap-connector-grow-muted]) .is-muted,
+[data-pg-gsap-connector-grow-muted] .is-sound,
+.pg-gsap-connector-grow-frame:not(:fullscreen) .is-shrink,
+.pg-gsap-connector-grow-frame:fullscreen .is-expand {
+    display: none;
+}
+/* The example's switches: the colour scheme. */
+.scheme {
+    display: inline-flex;
+    width: fit-content;
+    gap: 0.25rem;
+    margin-top: 1rem;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+}
+.row + .scheme {
+    margin-top: 0;
+}
+.scheme button {
+    padding: 0.35rem 0.8rem;
+    margin: 0;
+    border: 0;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    color: var(--muted);
+    background: none;
+    cursor: pointer;
+}
+.scheme button[aria-pressed="true"] {
+    color: var(--bg);
+    background: var(--fg);
+}

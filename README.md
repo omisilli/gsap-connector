@@ -217,6 +217,52 @@ banner's picture and film are
 [@plusguard/video](https://github.com/omisilli/video)'s, the film opened by
 [@plusguard/fancybox](https://github.com/omisilli/fancybox).
 
+## In practice, with our other packages
+
+The same page once more, the way we would build it on a site — start from
+this one: [`examples/in-practice/static`](examples/in-practice/static/index.html),
+[`examples/in-practice/react`](examples/in-practice/react/Example.tsx), and
+the look they share, [`example.css`](examples/in-practice/example.css).
+
+| Package            | What it does there                                                    |
+| ------------------ | --------------------------------------------------------------------- |
+| `image`            | A grey ground for the banner's picture, the film's cover and the photo behind the word, until each is there |
+| `skeleton`         | Grey before the data: the banner's picture, words and card, the pinned strip's cards, the box that arrives late — each the size of the real one |
+| `loading-progress` | The line along the top, until nothing on the page is `aria-busy`; again for the box that arrives late |
+| `fancybox`         | The film on the banner's card, opened large; Lenis stops meanwhile    |
+| `scrollbar`, Lenis | The page's scroll and its bar; the connector runs Lenis on GSAP's clock |
+
+- **Grey as big as what it stands for.** A trigger is measured from the page's
+  height and a strip's width. With the grey the right size both are right before
+  the server answers, and nothing is measured again when it does; the box that
+  arrives late moves the triggers once, as it is added.
+- **The banner is grey first, and already a banner.** A screen tall from the
+  HTML, first in `.pg-bodyUp` and sticky for as long as that is: the page slides
+  over it while its picture, words and card are still on their way. The grey lines
+  are as many as the text's, so nothing moves as it arrives. This is for a banner
+  whose data comes after the page; one the server can write into the HTML needs no
+  grey, and its picture is on screen sooner.
+- **The word reads before its photo is there.** The grey behind the letters is a
+  light one, `--pg-image-placeholder` on the stage: the usual one would be lost on
+  black.
+- **Pictures by width, AVIF then JPEG.** One that covers the screen is as wide as
+  the screen, or on a tall one as its height makes it:
+  `sizes="max(100vw, 177.78svh)"` for 16:9. A phone's banner has a picture of its
+  own, upright.
+- **No `markers`.** ScrollTrigger's lines are for building the page; "What is
+  running" says where the card's trigger starts.
+- **`data-pg-scrollbar-gutter` on the text, not on what runs edge to edge** — the
+  banner, the pinned strip, the word and the video go under the bar.
+
+Lenis with our own bar is what we recommend, and what the page opens with; two
+switches show it without either, in the address like the others: `?nolenis`,
+`?nobar`. It stands on the skeleton every site of ours has — the page in
+`.pg-bodyUp`, the footer in `.pg-bodyDown`, both in `.pg-body`.
+
+The box at the top left is the example's, not the page's: how long the
+made-up server takes, from 0 to 5 seconds. On a site, leave out its files —
+`demo.css`, `static/demo.js` and `react/DemoWait.tsx`.
+
 ## Recipes
 
 Plain GSAP on the connected page — no package of their own, a few lines
@@ -348,7 +394,7 @@ stays open — one screen tall, no stretch to wait through, up or down.
 ```html
 <section class="pg-gsap-connector-reveal" id="reveal">  <!-- data-pg-gsap-connector-reveal="once": only the first time -->
     <div class="pg-gsap-connector-reveal-stage">
-        <img src="car.avif" alt="AUDI — a car, seen through the letters" />
+        <div class="pg-imageGroup"><img src="car.avif" width="1920" height="1080" alt="AUDI — a car, seen through the letters" /></div>
         <div class="pg-gsap-connector-reveal-cover" aria-hidden="true"><span class="pg-gsap-connector-reveal-word">AUDI</span></div>
     </div>
 </section>
@@ -370,7 +416,7 @@ stays open — one screen tall, no stretch to wait through, up or down.
 /* --pg-gsap-connector-reveal-length: the scene — how far the page scrolls while
    the word grows and leaves. Shorter is faster. Not set: 225svh. */
 .pg-gsap-connector-reveal { height: calc(100svh + var(--pg-gsap-connector-reveal-length, 225svh)); background: #000; }
-.pg-gsap-connector-reveal-stage { position: sticky; top: 0; height: 100svh; overflow: clip; display: grid; isolation: isolate; }
+.pg-gsap-connector-reveal-stage { position: sticky; top: 0; height: 100svh; overflow: clip; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); isolation: isolate; }
 .pg-gsap-connector-reveal-stage > * { grid-area: 1 / 1; }
 .pg-gsap-connector-reveal-stage img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pg-gsap-connector-reveal-cover { display: grid; place-items: center; background: #000; mix-blend-mode: darken; }
@@ -530,8 +576,8 @@ pause and full screen.
     <div class="pg-gsap-connector-grow-to">
         <div class="pg-gsap-connector-grow-frame" data-pg-gsap-connector-grow-muted>
             <video muted loop playsinline preload="metadata" aria-label="…">  <!-- poster="cover.jpg": shown while it waits -->
-                <source src="grow-phone.mp4" media="(max-width: 47.99rem)" type="video/mp4" />  <!-- a phone's own; leave out for one video -->
-                <source src="grow.mp4" type="video/mp4" />
+                <source src="grow.mp4" media="(min-width: 48rem)" type="video/mp4" />
+                <source src="grow-phone.mp4" type="video/mp4" />  <!-- a phone's own; for one video, only that one, no media -->
             </video>
             <div class="pg-gsap-connector-grow-buttons">
                 <button type="button" data-pg-gsap-connector-grow-button="sound" aria-label="Sound on">
@@ -678,21 +724,22 @@ show();
   (`-to-height: auto`), or less — `min(100%, 1200px)` wide, 16:9. Never
   bigger than the area.
 - **Per screen size: a breakpoint.** The settings are CSS, so a media
-  query sets its own — the whole area on a computer, 16:9 of the screen's
-  width on a phone:
+  query sets its own — 16:9 of the screen's width on a phone, the whole
+  area on a computer:
 
   ```css
-  @media (max-width: 47.99rem) {
-      .pg-gsap-connector-grow { --pg-gsap-connector-grow-to-height: auto; }
+  .pg-gsap-connector-grow { --pg-gsap-connector-grow-to-height: auto; }
+  @media (min-width: 48rem) {
+      .pg-gsap-connector-grow { --pg-gsap-connector-grow-to-height: 100%; }
   }
   ```
 
   The size at rest the same way: `--pg-gsap-connector-grow-width: 80vw`
   on a phone, where 60vw is small.
-- **A video per screen size: `<source media>`.** The phone's first — the
-  browser takes the first `<source>` whose `media` fits, as the page
-  loads; the last, without `media`, is everyone else's. A phone can have a
-  smaller file, cut for its screen. Chosen once: turning a phone or
+- **A video per screen size: `<source media>`.** The wide screen's first,
+  with its `media` — the browser takes the first `<source>` that fits, as
+  the page loads; the last, without `media`, is the phone's. A phone can
+  have a smaller file, cut for its screen. Chosen once: turning a phone or
   resizing a window later keeps the video it has. One video for all:
   `src` on the `<video>`, no `<source>`.
 - **100svh, not 100dvh — or vh.** On a phone the browser's bars hide as
